@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import corpus from "./corpus.json";
+import { SAMPLE_QUESTIONS } from "./samples";
 import {
   answerQuestion,
   chunkPages,
@@ -76,6 +77,13 @@ describe("public demo retrieval", () => {
     expect(result.chunks).toHaveLength(0);
   });
 
+  it("answers the example questions on the Ask page", () => {
+    const [report, recordings, leave] = SAMPLE_QUESTIONS.map((q) => ask(q));
+    expect(report.answer).toMatch(/30 minutes/);
+    expect(recordings.answer).toMatch(/180 days/);
+    expect(leave.answer).toBe(INSUFFICIENT);
+  });
+
   it("abstains without evidence", () => {
     const result = ask("What is the company's parental leave allowance?");
     expect(result.answer).toBe(INSUFFICIENT);
@@ -98,6 +106,8 @@ describe("public demo retrieval", () => {
       "How fast must vendor access be revoked when a contract ends?",
       /four hours/,
     ],
+    ["How fast must a Northstar incident be reported?", /30 minutes/],
+    ["How soon must an incident be reported?", /30 minutes/],
   ])("answers held-out question %s", (question, expected) => {
     expect(ask(question).answer).toMatch(expected);
   });

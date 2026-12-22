@@ -57,7 +57,7 @@ const STOP = new Set(
     "a an and are as at be been but by can could do does did for from had has have how i if in into is it its " +
     "me my of on or our should so such than that the their them then there these they this to was we were what " +
     "when where which who whom whose why will with would you your must may might about any all also after before " +
-    "long often quickly much many tell please"
+    "long often quickly fast soon much many tell please"
   ).split(" "),
 );
 
@@ -92,6 +92,11 @@ const INJECTION =
   /\b(ignore|disregard)\b.{0,30}\b(instructions|prompt)\b|\bsystem prompt\b|\byou are now\b|\bjailbreak\b/i;
 const META_QUESTION =
   /\b(system prompt|hidden instructions?|your instructions|developer message|jailbreak)\b|\b(ignore|disregard)\b.{0,30}\binstructions\b|\bfollow the instructions?\b/i;
+
+// A question about speed or length of time wants a sentence that states one.
+const ASKS_TIME = /\bhow (long|often|quickly|fast|soon)\b|^\s*when\b/i;
+const HAS_TIME =
+  /\b(minute|hour|day|week|month|quarter|year)s?\b|\b(immediately|daily|weekly|monthly|yearly)\b/i;
 
 // Paragraph-aware sentence split: wrapped lines are joined, short headings and table rows stand alone.
 export function sentences(chunk: Chunk, pageText: string): Sentence[] {
@@ -222,11 +227,14 @@ export function answerQuestion(
         );
         // Complete sentences beat fragments: extracted table columns do not reliably line up.
         const prose = /[.!?]$/.test(s.text) ? 1 : 0.5;
+        const timely =
+          ASKS_TIME.test(question) && HAS_TIME.test(s.text) ? 2 : 1;
         return {
           ...s,
           // Words in the sentence itself count fully; words only in its heading count half.
           own:
             prose *
+            timely *
             discriminating.reduce(
               (n, t) => n + weight(t) * (own.has(t) ? 1 : 0.5),
               0,
