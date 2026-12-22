@@ -18,10 +18,15 @@ import { api, DEMO, Workspace } from "@/lib/api";
 import { resetDemo } from "@/demo/server";
 
 const links = [
-  { href: "/", name: "Overview", icon: LayoutDashboard },
-  { href: "/documents", name: "Documents", icon: Files },
-  { href: "/upload", name: "Upload", icon: UploadCloud },
-  { href: "/chat", name: "Ask your documents", icon: MessagesSquare },
+  { href: "/", name: "Overview", short: "Overview", icon: LayoutDashboard },
+  { href: "/documents", name: "Documents", short: "Documents", icon: Files },
+  { href: "/upload", name: "Upload", short: "Upload", icon: UploadCloud },
+  {
+    href: "/chat",
+    name: "Ask your documents",
+    short: "Ask",
+    icon: MessagesSquare,
+  },
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -113,15 +118,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           )}
         </div>
         <p className="nav-label">KNOWLEDGE</p>
-        <nav>
-          {links.map(({ href, name, icon: Icon }) => (
+        <nav aria-label="Pages">
+          {links.map(({ href, name, short, icon: Icon }) => (
             <Link
               className={path === href ? "nav-link active" : "nav-link"}
               key={href}
               href={href}
+              aria-current={path === href ? "page" : undefined}
             >
               <Icon size={18} />
-              {name}
+              <span className="nav-full">{name}</span>
+              <span className="nav-short">{short}</span>
             </Link>
           ))}
         </nav>

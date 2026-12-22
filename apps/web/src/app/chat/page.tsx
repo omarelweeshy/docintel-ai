@@ -124,6 +124,12 @@ function Chat({ workspaceId }: { workspaceId: string }) {
     setQuestion("");
     send.reset();
   }
+  function ask(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || send.isPending) return;
+    setPendingQuestion(trimmed);
+    send.mutate(trimmed);
+  }
   return (
     <>
       <PageHeader
@@ -242,7 +248,11 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                           "What deadlines are mentioned?",
                         ]
                     ).map((text) => (
-                      <button key={text} onClick={() => setQuestion(text)}>
+                      <button
+                        key={text}
+                        disabled={send.isPending}
+                        onClick={() => ask(text)}
+                      >
                         {text}
                         <ArrowUp size={14} />
                       </button>
@@ -305,10 +315,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                 className="composer"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (question.trim() && !send.isPending) {
-                    setPendingQuestion(question.trim());
-                    send.mutate(question.trim());
-                  }
+                  ask(question);
                 }}
               >
                 <textarea
