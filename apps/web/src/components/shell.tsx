@@ -117,7 +117,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </form>
           )}
         </div>
-        <p className="nav-label">KNOWLEDGE</p>
+        <p className="nav-label">LIBRARY</p>
         <nav aria-label="Pages">
           {links.map(({ href, name, short, icon: Icon }) => (
             <Link
@@ -133,11 +133,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span className="edition mono">GROUNDED RAG</span>
-          <h3>Evidence comes first.</h3>
-          <p>Answers connected to the passages that support them.</p>
+          <span className="edition mono">HOW IT ANSWERS</span>
+          <h3>Always with a source</h3>
+          <p>Each answer links to its page.</p>
           <Link href="/chat">
-            Explore your knowledge <ArrowUpRight size={15} />
+            Ask a question <ArrowUpRight size={15} />
           </Link>
         </div>
         <div className="local-notice">
@@ -157,7 +157,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </strong>
           </span>
           <span className="topbar-actions">
-            <span className="topbar-note">Document intelligence console</span>
             <ThemeToggle />
           </span>
         </header>
@@ -165,11 +164,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {DEMO && (
             <div className="demo-banner">
               <div>
-                <strong>Interactive portfolio demo</strong>
+                <strong>Demo</strong>
                 <span>
-                  Fictional sample documents. Retrieval runs in your browser and
-                  answers are extracted passages; no language model is called.
-                  Changes stay in this browser.
+                  Made-up documents, searched in your browser. Answers are passages from them, with no language model.
                 </span>
               </div>
               <a
@@ -177,7 +174,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Source &amp; architecture <ArrowUpRight size={13} />
+                Source code <ArrowUpRight size={13} />
               </a>
               <button
                 className="button secondary"

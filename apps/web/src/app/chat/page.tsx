@@ -17,9 +17,9 @@ import {
 } from "@/lib/api";
 
 const STAGE_LABELS: Record<string, string> = {
-  planning: "Working out what you are asking...",
-  retrieving: "Finding evidence...",
-  generating: "Composing an answer from the evidence...",
+  planning: "Reading your question...",
+  retrieving: "Searching your documents...",
+  generating: "Writing the answer...",
 };
 
 export default function ChatPage() {
@@ -133,15 +133,14 @@ function Chat({ workspaceId }: { workspaceId: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="ANSWERS WITH EVIDENCE"
         title="Ask your documents"
-        description="Explore your workspace, one grounded question at a time."
+        description="Every answer shows the page it came from."
       />
       {!workspaceId ? (
         <section className="panel">
           <Empty
             title="Create a workspace first"
-            text="Add documents to a workspace, then ask questions about them."
+            text="Then add documents and ask about them."
           />
         </section>
       ) : (
@@ -186,7 +185,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                     onClick={() => {
                       if (
                         window.confirm(
-                          "Delete this conversation and its saved source snapshots?",
+                          "Delete this conversation?",
                         )
                       )
                         remove.mutate(c.id);
@@ -201,15 +200,15 @@ function Chat({ workspaceId }: { workspaceId: string }) {
           <section className="chat-panel">
             <div className="chat-toolbar">
               <span>
-                <span className="status-dot" /> Workspace knowledge
+                <span className="status-dot" /> Workspace
               </span>
               <select
-                aria-label="Limit answers to a document"
+                aria-label="Search in"
                 value={documentId}
                 disabled={send.isPending}
                 onChange={(e) => setDocumentId(e.target.value)}
               >
-                <option value="">All ready documents</option>
+                <option value="">All documents</option>
                 {documents.data
                   ?.filter((d) => d.status === "ready")
                   .map((d) => (
@@ -229,17 +228,15 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                   <span className="chat-emblem">
                     <Sparkles size={26} />
                   </span>
-                  <h2>What would you like to understand?</h2>
+                  <h2>What do you want to know?</h2>
                   <p>
-                    Ask a specific question about your documents.
-                    <br />
-                    Every supported answer includes inspectable sources.
+                    Pick an example or type your own.
                   </p>
                   <div className="question-suggestions">
                     {(DEMO
                       ? [
-                          "How quickly must a suspected Northstar incident be reported?",
-                          "How long are privileged vendor session recordings retained?",
+                          "How fast must a Northstar incident be reported?",
+                          "How long are vendor session recordings kept?",
                           "What is the company's parental leave allowance?",
                         ]
                       : [
@@ -295,7 +292,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                       aria-busy="true"
                     >
                       <div className="message-author">
-                        DOCINTEL AI · DRAFT, CHECKING SOURCES
+                        DOCINTEL AI · CHECKING SOURCES
                       </div>
                       <p>{provisional}</p>
                     </article>
@@ -303,7 +300,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                     <div className="answer-loading" role="status">
                       <span className="pulse-dot" />{" "}
                       {STAGE_LABELS[stage] ??
-                        "Finding evidence and composing an answer..."}
+                        "Searching your documents..."}
                     </div>
                   )}
                 </>
@@ -337,8 +334,8 @@ function Chat({ workspaceId }: { workspaceId: string }) {
               </form>
               <p>
                 {config.data?.uses_history
-                  ? "Answers use retrieved passages. Follow-up questions are resolved using your recent turns."
-                  : "Answers use retrieved passages. Ask standalone questions; earlier turns are saved but not used as context."}
+                  ? "You can ask follow-up questions."
+                  : "Each question is answered on its own."}
               </p>
             </div>
           </section>

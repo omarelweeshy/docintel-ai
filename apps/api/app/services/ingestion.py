@@ -132,7 +132,7 @@ class IngestionService:
             split_document, data, extension, self.chunker, self.settings
         )
         if len(chunks) > self.settings.max_chunks:
-            raise AppError("too_many_chunks", "Document exceeds the chunk limit.", 422)
+            raise AppError("too_many_chunks", "This document is too long.", 422)
         texts = [chunk.text for chunk in chunks]
         if progress is None:
             vectors = await self.embeddings.embed(texts)
@@ -205,7 +205,7 @@ class IngestionService:
                 raise
             if current:
                 return current
-            raise AppError("ingestion_failed", "Document processing failed.", 500) from exc
+            raise AppError("ingestion_failed", "This file could not be processed.", 500) from exc
 
     async def enqueue(self, workspace_id: UUID, file: UploadFile) -> tuple[Document, IngestJob]:
         """Queue mode: register the upload and queue an ingestion job for the worker."""

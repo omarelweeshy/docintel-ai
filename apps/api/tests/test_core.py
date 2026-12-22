@@ -228,7 +228,7 @@ async def test_context_budget_excludes_sources_not_supplied():
     provider.generate.return_value = ModelAnswer(
         answer="Unsupported", source_ids=[str(second.chunk_id)], insufficient_context=False
     )
-    with pytest.raises(ProviderError, match="outside"):
+    with pytest.raises(ProviderError, match="not given"):
         await RAGPipeline(retriever, provider, Settings(max_context_chars=1000)).answer(
             uuid4(), "Question"
         )

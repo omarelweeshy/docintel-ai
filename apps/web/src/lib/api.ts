@@ -141,12 +141,12 @@ export async function streamChat(
       else if (item.event === "final") return item.data as ChatAnswer;
       else if (item.event === "error")
         throw new Error(
-          typeof data.message === "string" ? data.message : "Answering failed.",
+          typeof data.message === "string" ? data.message : "Could not answer. Please try again.",
         );
     }
     if (done) break;
   }
-  throw new Error("The answer stream ended unexpectedly.");
+  throw new Error("The answer stopped early. Please try again.");
 }
 
 export function errorMessage(body: unknown, fallback: string): string {
@@ -182,7 +182,7 @@ export function validateFile(
   maxBytes: number,
 ): string | null {
   if (!/\.(pdf|docx|txt)$/i.test(file.name))
-    return "Choose a PDF, DOCX, or UTF-8 TXT file.";
+    return "Choose a PDF, DOCX or TXT file.";
   if (file.size === 0) return "This file is empty.";
   if (file.size > maxBytes)
     return `File exceeds the ${Math.round(maxBytes / 1024 / 1024)} MB limit.`;
@@ -243,11 +243,11 @@ function sendUpload(
         progress(Math.round((event.loaded / event.total) * 100));
     };
     request.onerror = () =>
-      reject(new Error("Connection lost. Check Documents before retrying."));
+      reject(new Error("Connection lost. Check Documents before you try again."));
     request.ontimeout = () =>
       reject(
         new Error(
-          "Processing timed out. Check Documents for its current state.",
+          "This is taking long. Check Documents for the status.",
         ),
       );
     request.onload = () => {
@@ -256,7 +256,7 @@ function sendUpload(
         if (request.status >= 200 && request.status < 300) resolve(result);
         else reject(new Error(errorMessage(result, "Upload failed.")));
       } catch {
-        reject(new Error("Server returned an unreadable response."));
+        reject(new Error("The server sent a bad response. Please try again."));
       }
     };
     const form = new FormData();

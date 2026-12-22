@@ -137,10 +137,10 @@ def pdf_blocks(
 ) -> tuple[list[Block], int]:
     with pymupdf.open(stream=data, filetype="pdf") as pdf:  # type: ignore[no-untyped-call]
         if pdf.needs_pass:
-            raise ParseError("Password-protected PDFs are not supported.")
+            raise ParseError("This PDF has a password. Remove it and try again.")
         count = len(pdf)
         if count > max_pages:
-            raise ParseError("PDF exceeds the configured page limit.")
+            raise ParseError("This PDF has too many pages.")
         pages: list[tuple[int, Any, list[tuple[Any, list[str]]], float]] = []
         ocr_pages: dict[int, str] = {}
         sizes: Counter[float] = Counter()
@@ -249,7 +249,7 @@ def pdf_blocks(
 def docx_blocks(data: bytes) -> list[Block]:
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         if "word/document.xml" not in archive.namelist():
-            raise ParseError("File is not a valid DOCX document.")
+            raise ParseError("This is not a valid DOCX file.")
     doc = DocxDocument(io.BytesIO(data))
     blocks: list[Block] = []
     for n, item in enumerate(doc.iter_inner_content()):
@@ -309,13 +309,13 @@ def parse_blocks(
         elif extension == ".txt":
             blocks, count = txt_blocks(data.decode("utf-8-sig", errors="strict")), None
         else:
-            raise ParseError("Unsupported document format.")
+            raise ParseError("This file type is not supported.")
     except ParseError:
         raise
     except Exception as exc:
-        raise ParseError("Document could not be parsed. Check its format and encoding.") from exc
+        raise ParseError("This file could not be read.") from exc
     if sum(len(b.text) for b in blocks) > max_chars:
-        raise ParseError("Document exceeds the extracted text limit.")
+        raise ParseError("This document is too long.")
     if not blocks:
-        raise ParseError("Document contains no extractable text.")
+        raise ParseError("This file has no text.")
     return blocks, count

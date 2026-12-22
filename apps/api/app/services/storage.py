@@ -53,21 +53,23 @@ class FileStorage:
         while block := await upload.read(65536):
             buffer.extend(block)
             if len(buffer) > self.max_bytes:
-                raise AppError("file_too_large", "File exceeds the configured upload limit.", 413)
+                raise AppError("file_too_large", "This file is too large.", 413)
         data = bytes(buffer)
         if not data:
-            raise AppError("empty_file", "File is empty.", 422)
+            raise AppError("empty_file", "This file is empty.", 422)
         if extension == ".pdf" and not data.startswith(b"%PDF-"):
-            raise AppError("invalid_file", "PDF signature does not match its extension.", 422)
+            raise AppError("invalid_file", "This is not a valid PDF file.", 422)
         if extension == ".docx" and not data.startswith(b"PK"):
-            raise AppError("invalid_file", "DOCX signature does not match its extension.", 422)
+            raise AppError("invalid_file", "This is not a valid DOCX file.", 422)
         if extension == ".txt":
             try:
                 data.decode("utf-8-sig")
                 if b"\x00" in data:
                     raise ValueError("Binary text")
             except (UnicodeDecodeError, ValueError) as exc:
-                raise AppError("invalid_file", "TXT must contain UTF-8 text.", 422) from exc
+                raise AppError(
+                    "invalid_file", "This text file could not be read. Save it as UTF-8.", 422
+                ) from exc
         name = uuid4().hex + extension
         self.root.mkdir(parents=True, exist_ok=True)
         self.path(name).write_bytes(data)

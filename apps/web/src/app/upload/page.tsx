@@ -60,11 +60,11 @@ export default function UploadPage() {
       if (result.status === "failed")
         setError(
           result.error_message ||
-            "Processing failed. See Documents for details.",
+            "Could not read this file. See Documents for details.",
         );
       else
         setSuccess(
-          `${result.filename} is ready. ${result.chunk_count} passages indexed.`,
+          `${result.filename} is ready. ${result.chunk_count} passages found.`,
         );
       setFile(null);
     } catch (e) {
@@ -81,34 +81,29 @@ export default function UploadPage() {
   return (
     <>
       <PageHeader
-        eyebrow="BUILD YOUR KNOWLEDGE BASE"
         title="Upload documents"
-        description="Bring your source material into a workspace. We will take care of the indexing."
+        description="Add files to search and ask about."
       />
       {config.data?.demo && (
         <div className="notice">
-          Public demo: TXT files are parsed, chunked and indexed in your browser
-          and stay in this browser only. PDF and DOCX parsing runs in the
-          self-hosted edition; the sample PDF and DOCX are already indexed.
+          In this demo you can upload TXT files, and they stay in your browser. The full version also reads PDF and DOCX.
         </div>
       )}
       {config.data && !config.data.demo && !config.data.ai_configured && (
         <div className="notice">
-          AI processing is not configured. Set the selected provider credentials
-          before uploading; otherwise documents will be marked failed.
+          The AI is not set up yet, so uploads will fail. Add your provider details first.
         </div>
       )}
       {!config.data?.demo && config.data?.ai_provider === "ollama" && (
         <div className="notice">
-          Local AI mode is selected. Ollama must be running with the configured
-          chat and embedding models before documents can be indexed.
+          This uses local AI. Start Ollama with its models before you upload.
         </div>
       )}
       {!workspaceId ? (
         <section className="panel">
           <Empty
             title="Create a workspace first"
-            text="Use the + button in the sidebar, then upload your first document."
+            text="Use the + button in the sidebar."
           />
         </section>
       ) : (
@@ -117,7 +112,7 @@ export default function UploadPage() {
             <div className="section-heading">
               <div>
                 <h2>Add a document</h2>
-                <p>One file at a time. Your original is kept for reference.</p>
+                <p>One file at a time.</p>
               </div>
             </div>
             <div
@@ -139,7 +134,7 @@ export default function UploadPage() {
                 <UploadCloud size={34} />
               </span>
               <h3>Drop your document here</h3>
-              <p>or choose a file from your computer</p>
+              <p>or choose a file</p>
               <button
                 className="button secondary"
                 disabled={busy}
@@ -148,10 +143,7 @@ export default function UploadPage() {
                 Browse files
               </button>
               <small>
-                {config.data?.demo
-                  ? "TXT in the public demo"
-                  : "PDF, DOCX, TXT"}{" "}
-                · Up to {Math.round(maxBytes / 1024 / 1024)} MB
+                {config.data?.demo ? "TXT only in the demo" : "PDF, DOCX or TXT"}, up to {Math.round(maxBytes / 1024 / 1024)} MB
               </small>
               <input
                 ref={input}
@@ -190,7 +182,7 @@ export default function UploadPage() {
                       ? "Uploading file"
                       : job
                         ? `Indexing: ${job.stage}${job.attempts > 1 ? ` (attempt ${job.attempts} of ${job.max_attempts})` : ""}`
-                        : "Parsing, chunking, and indexing"}
+                        : "Reading the document"}
                   </span>
                   <span>
                     {progress < 100
@@ -204,7 +196,7 @@ export default function UploadPage() {
                   max={100}
                   value={progress < 100 || !job ? progress : job.progress}
                 />
-                <p>You can inspect its status on the Documents page.</p>
+                <p>See its status on the Documents page.</p>
               </div>
             )}
             {error && (
@@ -228,23 +220,22 @@ export default function UploadPage() {
             )}
           </section>
           <aside className="upload-guide">
-            <p className="eyebrow">FROM FILE TO EVIDENCE</p>
             <h2>What happens next</h2>
             {[
               [
                 "01",
-                "Validate & store",
-                "File type, size, and duplicates are checked before indexing.",
+                "Check",
+                "We check the type, size and duplicates.",
               ],
               [
                 "02",
-                "Parse & organize",
-                "Text becomes overlapping passages. PDF page numbers stay attached.",
+                "Read",
+                "The text is split into passages with page numbers.",
               ],
               [
                 "03",
-                "Index & explore",
-                "Embeddings make passages searchable in this workspace.",
+                "Search",
+                "The passages become searchable.",
               ],
             ].map(([n, title, text]) => (
               <div className="guide-step" key={n}>
@@ -256,10 +247,9 @@ export default function UploadPage() {
               </div>
             ))}
             <div className="guide-note">
-              <strong>A note on scanned files</strong>
+              <strong>Scanned files</strong>
               <p>
-                V1 needs selectable PDF text. OCR is not enabled. DOCX and TXT
-                do not have stable page numbers.
+                PDFs need selectable text here. DOCX and TXT have no page numbers.
               </p>
             </div>
           </aside>

@@ -11,9 +11,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DocIntel AI | Document intelligence",
+  title: "DocIntel AI",
   description:
-    "Explore your documents with grounded answers and inspectable sources.",
+    "Ask your documents a question and see the page the answer came from.",
 };
 
 // Applies the saved theme before first paint so the page does not flash.

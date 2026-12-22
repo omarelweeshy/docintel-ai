@@ -73,6 +73,6 @@ describe("server-sent events", () => {
       "fetch",
       vi.fn(async () => sseResponse(['event: delta\ndata: {"text":"x"}\n\n'])),
     );
-    await expect(streamChat({}, {})).rejects.toThrow("ended unexpectedly");
+    await expect(streamChat({}, {})).rejects.toThrow("stopped early");
   });
 });

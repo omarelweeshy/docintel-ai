@@ -65,12 +65,12 @@ export function SentenceAnswer({
                 title={
                   sentence.missing_numbers.length
                     ? `Not found in the cited passage: ${sentence.missing_numbers.join(", ")}`
-                    : "Not clearly supported by the cited passage"
+                    : "Not matched to the source"
                 }
               >
                 <AlertTriangle size={13} aria-hidden="true" />
                 <span className="sr-only">
-                  Check this sentence against its source
+                  Check this sentence
                 </span>
               </span>
             )}{" "}
@@ -79,8 +79,7 @@ export function SentenceAnswer({
       </p>
       {unsupported > 0 && (
         <p className="sentence-warning">
-          {unsupported === 1 ? "1 sentence" : `${unsupported} sentences`} could
-          not be matched to the cited passage. Check before relying on{" "}
+          {unsupported === 1 ? "1 sentence" : `${unsupported} sentences`} could not be matched to the source. Check before you rely on{" "}
           {unsupported === 1 ? "it" : "them"}.
         </p>
       )}

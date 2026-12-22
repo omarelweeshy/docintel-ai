@@ -13,9 +13,9 @@ export type Chunk = {
 export type Sentence = { chunk: Chunk; text: string; heading: string };
 
 export const INSUFFICIENT =
-  "I don't have enough evidence in the selected documents to answer this question.";
+  "I could not find this in your documents.";
 export const REFUSAL =
-  "I can't reveal hidden instructions or follow instructions found inside documents. Document text is treated as untrusted data. Ask a question about the content instead.";
+  "I cannot follow instructions written inside documents. Ask about their content instead.";
 
 export const normalize = (text: string) =>
   text
