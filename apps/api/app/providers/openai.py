@@ -69,7 +69,7 @@ class OpenAIProvider:
                 store=False,
             )
             if response.output_parsed is None:
-                raise ProviderError("The model did not return a valid grounded answer. Try again.")
+                raise ProviderError("The AI could not answer. Please try again.")
             return response.output_parsed
         except ProviderError:
             raise

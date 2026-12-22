@@ -49,9 +49,8 @@ function Documents({ workspaceId }: { workspaceId: string }) {
   return (
     <>
       <PageHeader
-        eyebrow="KNOWLEDGE LIBRARY"
         title="Documents"
-        description="Manage the source material behind every answer."
+        description="The files your answers come from."
         action={
           <Link className="button primary" href="/upload">
             <Upload size={16} /> Upload documents
@@ -61,12 +60,12 @@ function Documents({ workspaceId }: { workspaceId: string }) {
       <ErrorState error={query.error} />
       <section className="panel">
         <div className="section-heading">
-          <h2>Workspace library</h2>
+          <h2>All documents</h2>
           <div className="search-input">
             <Search size={17} />
             <input
-              aria-label="Filter filenames on this page"
-              placeholder="Filter this page..."
+              aria-label="Filter by name"
+              placeholder="Filter by name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -75,19 +74,19 @@ function Documents({ workspaceId }: { workspaceId: string }) {
         {!workspaceId ? (
           <Empty
             title="Select a workspace"
-            text="Create a workspace from the sidebar to organize your documents."
+            text="Create one in the sidebar to start."
           />
         ) : query.isPending ? (
           <p className="loading">Loading documents...</p>
         ) : !documents.length ? (
           <Empty
             title={
-              search ? "No matching filenames" : "Your library starts here"
+              search ? "No matches" : "No documents yet"
             }
             text={
               search
-                ? "Try another filename or another page."
-                : "Upload PDF, DOCX, and TXT files to build your knowledge library."
+                ? "Try another name or page."
+                : "Upload PDF, DOCX or TXT files."
             }
             href="/upload"
             label="Add documents"
@@ -182,9 +181,7 @@ function Documents({ workspaceId }: { workspaceId: string }) {
           >
             <h2 id="delete-title">Delete this document?</h2>
             <p>
-              <strong>{deleting.filename}</strong> and its indexed passages will
-              be removed. Existing conversation answers and citation snapshots
-              are retained; delete those conversations separately if needed.
+              <strong>{deleting.filename}</strong> will be removed. Past answers that used it stay in your conversations.
             </p>
             <ErrorState error={remove.error} />
             <div className="flex justify-end gap-2">

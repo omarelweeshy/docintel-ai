@@ -38,9 +38,8 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        eyebrow="YOUR KNOWLEDGE, CONNECTED"
-        title="Workspace overview"
-        description="Turn your documents into knowledge you can work with."
+        title="Overview"
+        description="Your documents at a glance."
         action={
           <Link className="button primary" href="/upload">
             <Upload size={16} /> Upload documents
@@ -49,28 +48,25 @@ export default function Dashboard() {
       />
       <section className="hero-panel">
         <div>
-          <span className="hero-kicker">
-            <span /> GROUNDED IN YOUR DOCUMENTS
-          </span>
           <h2>
-            Good answers start
+            Ask your documents.
             <br />
-            with clear evidence.
+            See the source.
           </h2>
           <p>
-            Ask a question. Find the relevant passages.
+            Type a question and get an answer
             <br />
-            See exactly where your answer came from.
+            with the page it came from.
           </p>
           <Link href="/chat" className="button hero-button">
-            Ask your documents <ArrowUpRight size={17} />
+            Ask a question <ArrowUpRight size={17} />
           </Link>
         </div>
         <div className="evidence-graphic" aria-hidden="true">
           <div className="graphic-document">
             <div className="graphic-top">
               <Files size={20} />
-              <span>YOUR KNOWLEDGE</span>
+              <span>YOUR FILES</span>
             </div>
             <i />
             <i />
@@ -82,8 +78,8 @@ export default function Dashboard() {
           <div className="graphic-source">
             <CheckCircle2 size={19} />
             <div>
-              <strong>Connected to the source</strong>
-              <span>Document · Page · Passage</span>
+              <strong>Always with a source</strong>
+              <span>Document, page and passage</span>
             </div>
           </div>
         </div>
@@ -98,24 +94,24 @@ export default function Dashboard() {
             note: "In this workspace",
           },
           {
-            label: "Ready to explore",
+            label: "Ready",
             value: stats.data?.ready,
             icon: CheckCircle2,
-            note: "Parsed and indexed",
+            note: "Ready to search",
           },
           {
-            label: "Indexed passages",
+            label: "Passages",
             value: stats.data?.chunks,
             icon: Layers3,
-            note: "Searchable source chunks",
+            note: "Searchable pieces of text",
           },
           {
             label: "Processing",
             value: stats.data?.processing,
             icon: Clock3,
             note: stats.data?.failed
-              ? `${stats.data.failed} need attention`
-              : "Ingestion activity",
+              ? `${stats.data.failed} failed`
+              : "Being read now",
           },
         ].map(({ label, value, icon: Icon, note }) => (
           <article key={label} className="stat-card">
@@ -132,7 +128,7 @@ export default function Dashboard() {
         <div className="section-heading">
           <div>
             <h2>Recent documents</h2>
-            <p>Your latest additions to this workspace.</p>
+            <p>The latest uploads.</p>
           </div>
           <Link href="/documents">
             View all <ArrowRight size={15} />
@@ -143,14 +139,14 @@ export default function Dashboard() {
         ) : !workspaceId ? (
           <Empty
             title="Create your first workspace"
-            text="Use the + button in the sidebar to keep a collection of documents together."
+            text="Use the + button in the sidebar."
           />
         ) : !docs.data?.length ? (
           <Empty
-            title="A clear starting point"
-            text="Add a policy, report, or guide. Your indexed documents will appear here."
+            title="No documents yet"
+            text="Add a policy, report or guide to start."
             href="/upload"
-            label="Upload your first document"
+            label="Upload a document"
           />
         ) : (
           <div className="document-rows">
@@ -165,7 +161,7 @@ export default function Dashboard() {
         )}
       </section>
       <p className="page-footnote">
-        Built for traceable answers. Always review the supporting evidence.
+        Always check the source before you rely on an answer.
       </p>
     </>
   );

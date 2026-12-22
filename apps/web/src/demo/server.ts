@@ -333,7 +333,7 @@ export async function demoRequest<T>(
   }
 
   throw new DemoError(
-    `The public demo does not support ${method} ${url.pathname}.`,
+    `Not available in the demo.`,
     404,
   );
 }
@@ -358,7 +358,7 @@ export async function demoUpload(
   requireWorkspace(state, workspaceId);
   if (!/\.txt$/i.test(file.name))
     throw new DemoError(
-      "The public demo indexes TXT files in your browser. PDF and DOCX parsing runs in the self-hosted edition.",
+      "The demo reads TXT files only. The full version also reads PDF and DOCX.",
     );
   for (const step of [25, 60, 100]) {
     await wait(150);
@@ -370,10 +370,10 @@ export async function demoUpload(
       .decode(await file.arrayBuffer())
       .replace(/^﻿/, "");
   } catch {
-    throw new DemoError("This file is not valid UTF-8 text.");
+    throw new DemoError("This text file could not be read. Save it as UTF-8.");
   }
   if (!text.trim())
-    throw new DemoError("Document contains no extractable text.");
+    throw new DemoError("This file has no text.");
   const hash = await sha256(text);
   if (
     state.documents.some(

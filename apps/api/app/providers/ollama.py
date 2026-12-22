@@ -69,7 +69,7 @@ class OllamaProvider:
         record_usage(data, "embed")
         embeddings = data.get("embeddings")
         if not isinstance(embeddings, list):
-            raise ProviderError("Local embedding model returned invalid vectors.")
+            raise ProviderError("The local AI model did not work as expected. Check Ollama.")
         return embeddings
 
     def _chat_body(
@@ -105,7 +105,7 @@ class OllamaProvider:
                 raise ValueError("missing content")
             return schema.model_validate_json(message["content"])
         except (KeyError, ValueError) as exc:
-            raise ProviderError("Local model returned an invalid grounded answer.") from exc
+            raise ProviderError("The local AI model could not answer. Please try again.") from exc
 
     async def generate_stream(
         self, system: str, user: str, schema: type[BaseModel] = ModelAnswer

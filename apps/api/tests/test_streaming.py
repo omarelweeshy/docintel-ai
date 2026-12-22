@@ -68,7 +68,7 @@ async def test_answer_stream_emits_provisional_text_then_validated_final() -> No
 async def test_answer_stream_rejects_invented_citations() -> None:
     pieces = ['{"answer": "x", "source_ids": ["not-a-source"], "insufficient_context": false}']
     pipeline = RAGPipeline(OneSource(), StreamingProvider(pieces), Settings())  # type: ignore[arg-type]
-    with pytest.raises(Exception, match="outside the retrieved context"):
+    with pytest.raises(Exception, match="not given"):
         _ = [e async for e in pipeline.answer_stream(uuid4(), "How long?")]
 
 

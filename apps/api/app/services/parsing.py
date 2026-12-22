@@ -42,10 +42,10 @@ def parse_document(
         if extension == ".pdf":
             with pymupdf.open(stream=data, filetype="pdf") as pdf:  # type: ignore[no-untyped-call]
                 if pdf.needs_pass:
-                    raise ParseError("Password-protected PDFs are not supported.")
+                    raise ParseError("This PDF has a password. Remove it and try again.")
                 count = len(pdf)
                 if count > max_pages:
-                    raise ParseError("PDF exceeds the configured page limit.")
+                    raise ParseError("This PDF has too many pages.")
                 for index, page in enumerate(pdf):
                     text = page.get_text(sort=True)
                     if not text.strip():
@@ -57,15 +57,15 @@ def parse_document(
                         text = ocr.extract_page(data, index + 1)
                     pages.append(Page(normalize_text(text), index + 1))
                     if sum(len(p.text) for p in pages) > max_chars:
-                        raise ParseError("Document exceeds the extracted text limit.")
+                        raise ParseError("This document is too long.")
         elif extension == ".docx":
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 if "word/document.xml" not in archive.namelist():
-                    raise ParseError("File is not a valid DOCX document.")
+                    raise ParseError("This is not a valid DOCX file.")
                 if sum(x.file_size for x in archive.infolist()) > max(
                     10 * 1024 * 1024, max_chars * 10
                 ):
-                    raise ParseError("DOCX expanded size exceeds the safety limit.")
+                    raise ParseError("This DOCX file is too large.")
             doc = DocxDocument(io.BytesIO(data))
             # iter_inner_content preserves the order of body paragraphs and tables.
             blocks: list[str] = []
@@ -78,13 +78,13 @@ def parse_document(
         elif extension == ".txt":
             pages = [Page(normalize_text(data.decode("utf-8-sig", errors="strict")), None)]
         else:
-            raise ParseError("Unsupported document format.")
+            raise ParseError("This file type is not supported.")
     except ParseError:
         raise
     except Exception as exc:
-        raise ParseError("Document could not be parsed. Check its format and encoding.") from exc
+        raise ParseError("This file could not be read.") from exc
     if sum(len(p.text) for p in pages) > max_chars:
-        raise ParseError("Document exceeds the extracted text limit.")
+        raise ParseError("This document is too long.")
     if not any(p.text for p in pages):
-        raise ParseError("Document contains no extractable text.")
+        raise ParseError("This file has no text.")
     return ParsedDocument(pages, count)

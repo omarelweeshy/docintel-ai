@@ -12,7 +12,7 @@ export function Citations({
   return (
     <div className="citations">
       <p>
-        SUPPORTING SOURCES <span>{citations.length}</span>
+        SOURCES <span>{citations.length}</span>
       </p>
       {citations.map((citation, index) => (
         <details key={citation.chunk_id} className="citation-card">
@@ -31,11 +31,10 @@ export function Citations({
             <blockquote>{citation.snippet}</blockquote>
             <a href={downloadUrl(citation.document_id, workspaceId)}>
               <Download size={14} />
-              Download source document
+              Download document
             </a>
             <small>
-              Snapshot from answer time. Deleted documents are no longer
-              downloadable.
+              Saved with the answer. Deleted files cannot be downloaded.
             </small>
           </div>
         </details>
