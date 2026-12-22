@@ -1,4 +1,4 @@
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, Label, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.entities import Document, DocumentChunk
@@ -11,7 +11,7 @@ async def vector_search(
     limit: int,
 ) -> list[tuple[DocumentChunk, str, float]]:
     """Nearest chunks by cosine distance. Returns (chunk, filename, cosine similarity)."""
-    distance = DocumentChunk.embedding.cosine_distance(vector).label("distance")
+    distance: Label[float] = DocumentChunk.embedding.cosine_distance(vector).label("distance")
     rows = (
         await session.execute(
             select(DocumentChunk, Document.filename, distance)

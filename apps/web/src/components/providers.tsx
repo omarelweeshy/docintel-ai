@@ -5,7 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { api, Workspace } from "@/lib/api";
 
 type WorkspaceContextValue = {
@@ -21,22 +26,26 @@ export function useWorkspace() {
   if (!value) throw new Error("Workspace provider missing");
   return value;
 }
+const noChanges = () => () => {};
 function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
-  const [selected, setSelected] = useState("");
+  const stored = useSyncExternalStore(
+    noChanges,
+    () => localStorage.getItem("docintel.workspace") || "",
+    () => "",
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? stored;
   const query = useQuery({
     queryKey: ["workspaces"],
     queryFn: () => api<Workspace[]>("/workspaces"),
   });
-  useEffect(() => {
-    setSelected(localStorage.getItem("docintel.workspace") || "");
-  }, []);
   const workspaces = query.data || [];
   const workspaceId = workspaces.some((w) => w.id === selected)
     ? selected
     : workspaces[0]?.id || "";
   function selectWorkspace(id: string) {
-    setSelected(id);
+    setPicked(id);
     localStorage.setItem("docintel.workspace", id);
     void client.invalidateQueries({ queryKey: ["stats", id] });
   }

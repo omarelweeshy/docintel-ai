@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from sqlalchemy import ColumnElement, Text, cast, func, select
+from sqlalchemy import ColumnElement, Label, Text, cast, func, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,7 +50,7 @@ async def keyword_search(
     query = any_term_query(config, question) if config == "english" else identifier_query(question)
     if query is None:
         return []
-    rank = func.ts_rank_cd(column, query).label("rank")
+    rank: Label[float] = func.ts_rank_cd(column, query).label("rank")
     rows = (
         await session.execute(
             select(DocumentChunk, Document.filename, rank)

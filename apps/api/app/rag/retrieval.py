@@ -2,7 +2,7 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -67,7 +67,7 @@ class VectorRetriever:
             )
         with traced_stage("embed_query"):
             vector = (await self.embeddings.embed([question], "query"))[0]
-        distance = DocumentChunk.embedding.cosine_distance(vector)
+        distance: ColumnElement[float] = DocumentChunk.embedding.cosine_distance(vector)
         with traced_stage("vector_search"):
             rows = (
                 await self.session.execute(
