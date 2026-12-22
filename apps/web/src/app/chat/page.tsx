@@ -6,6 +6,7 @@ import { useWorkspace } from "@/components/providers";
 import { Empty, ErrorState, PageHeader } from "@/components/ui";
 import { Citations } from "@/components/citations";
 import { SentenceAnswer } from "@/components/sentences";
+import { SAMPLE_QUESTIONS } from "@/demo/samples";
 import {
   api,
   Conversation,
@@ -234,11 +235,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                   </p>
                   <div className="question-suggestions">
                     {(DEMO
-                      ? [
-                          "How fast must a Northstar incident be reported?",
-                          "How long are vendor session recordings kept?",
-                          "What is the company's parental leave allowance?",
-                        ]
+                      ? SAMPLE_QUESTIONS
                       : [
                           "What are the key requirements?",
                           "Who is responsible for implementation?",
