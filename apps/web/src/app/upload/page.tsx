@@ -64,7 +64,7 @@ export default function UploadPage() {
         );
       else
         setSuccess(
-          `${result.filename} is ready. ${result.chunk_count} passages found.`,
+          `${result.filename} is ready. ${result.chunk_count} ${result.chunk_count === 1 ? "passage" : "passages"} found.`,
         );
       setFile(null);
     } catch (e) {
@@ -86,7 +86,8 @@ export default function UploadPage() {
       />
       {config.data?.demo && (
         <div className="notice">
-          In this demo you can upload TXT files, and they stay in your browser. The full version also reads PDF and DOCX.
+          Try it with your own Word or TXT file, in English or Arabic. It stays
+          in your browser. The full version also reads PDF.
         </div>
       )}
       {config.data && !config.data.demo && !config.data.ai_configured && (
@@ -143,14 +144,14 @@ export default function UploadPage() {
                 Browse files
               </button>
               <small>
-                {config.data?.demo ? "TXT only in the demo" : "PDF, DOCX or TXT"}, up to {Math.round(maxBytes / 1024 / 1024)} MB
+                {config.data?.demo ? "DOCX or TXT" : "PDF, DOCX or TXT"}, up to {Math.round(maxBytes / 1024 / 1024)} MB
               </small>
               <input
                 ref={input}
                 className="sr-only"
                 type="file"
                 aria-label="Choose document"
-                accept=".pdf,.docx,.txt"
+                accept={config.data?.demo ? ".docx,.txt" : ".pdf,.docx,.txt"}
                 disabled={busy}
                 onChange={(e) => {
                   choose(e.target.files?.[0]);

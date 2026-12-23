@@ -5,6 +5,7 @@ import { ArrowUp, MessagesSquare, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useWorkspace } from "@/components/providers";
 import { Empty, ErrorState, PageHeader } from "@/components/ui";
 import { Citations } from "@/components/citations";
+import { CopyAnswer } from "@/components/copy-answer";
 import { SentenceAnswer } from "@/components/sentences";
 import { SAMPLE_QUESTIONS } from "@/demo/samples";
 import {
@@ -247,7 +248,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                         disabled={send.isPending}
                         onClick={() => ask(text)}
                       >
-                        {text}
+                        <span dir="auto">{text}</span>
                         <ArrowUp size={14} />
                       </button>
                     ))}
@@ -268,12 +269,18 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                         citations={message.citations}
                       />
                     ) : (
-                      <p>{message.content}</p>
+                      <p dir="auto">{message.content}</p>
                     )}
                     <Citations
                       citations={message.citations}
                       workspaceId={workspaceId}
                     />
+                    {message.role === "assistant" && (
+                      <CopyAnswer
+                        content={message.content}
+                        citations={message.citations}
+                      />
+                    )}
                   </article>
                 ))
               )}
@@ -281,7 +288,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                 <>
                   <article className="message user">
                     <div className="message-author">YOU</div>
-                    <p>{pendingQuestion}</p>
+                    <p dir="auto">{pendingQuestion}</p>
                   </article>
                   {provisional ? (
                     <article
@@ -314,6 +321,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
               >
                 <textarea
                   aria-label="Ask a question"
+                  dir="auto"
                   placeholder="Ask about your documents..."
                   value={question}
                   maxLength={config.data?.max_question_chars || 2000}

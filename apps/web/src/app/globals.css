@@ -1082,6 +1082,22 @@ progress {
   line-height: 1.9;
   overflow-wrap: anywhere;
 }
+.copy-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 10px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.copy-answer:hover {
+  color: inherit;
+  background: var(--surface-2);
+}
 .composer-area {
   padding: 0 23px 17px;
 }

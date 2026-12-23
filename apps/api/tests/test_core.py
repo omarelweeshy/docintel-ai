@@ -1,4 +1,5 @@
 import io
+import zipfile
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from starlette.datastructures import Headers
 
 from app.core.config import Settings
 from app.core.errors import AppError, ParseError, ProviderError
+from app.ingest.structure import parse_blocks
 from app.rag.chunking import WordChunker
 from app.rag.pipeline import INSUFFICIENT, RAGPipeline, validate_answer
 from app.rag.retrieval import Source
@@ -61,6 +63,27 @@ def test_parse_formats():
 def test_parse_errors(data, extension):
     with pytest.raises(ParseError):
         parse_document(data, extension, 10000, 10)
+
+
+@pytest.mark.parametrize("parse", [parse_document, parse_blocks])
+def test_docx_zip_limits(parse):
+    def archive(files):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as out:
+            for name, content in files:
+                out.writestr(name, content)
+        return stream.getvalue()
+
+    body = ("word/document.xml", "<x/>")
+    many = archive([body, *((f"f{n}", "") for n in range(2001))])
+    with pytest.raises(ParseError, match="too large"):
+        parse(many, ".docx", 10000, 10)
+    bomb = archive([body, ("word/media/a.bin", b"\0" * (11 * 1024 * 1024))])
+    assert len(bomb) < 100_000
+    with pytest.raises(ParseError, match="too large"):
+        parse(bomb, ".docx", 10000, 10)
+    with pytest.raises(ParseError, match="not a valid DOCX"):
+        parse(archive([("a.txt", "x")]), ".docx", 10000, 10)
 
 
 def test_scanned_pdf_requires_ocr():

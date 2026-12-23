@@ -28,7 +28,7 @@ export function Citations({
             <ChevronDown size={15} />
           </summary>
           <div className="citation-content">
-            <blockquote>{citation.snippet}</blockquote>
+            <blockquote dir="auto">{citation.snippet}</blockquote>
             <a href={downloadUrl(citation.document_id, workspaceId)}>
               <Download size={14} />
               Download document
