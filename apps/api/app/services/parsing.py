@@ -33,6 +33,21 @@ def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+MAX_DOCX_ENTRIES = 2000
+
+
+def check_docx(data: bytes, max_chars: int) -> None:
+    """A DOCX is a zip. Refuse ones that would use too much memory or time to unpack."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        if len(entries) > MAX_DOCX_ENTRIES:
+            raise ParseError("This DOCX file is too large.")
+        if not any(x.filename == "word/document.xml" for x in entries):
+            raise ParseError("This is not a valid DOCX file.")
+        if sum(x.file_size for x in entries) > max(10 * 1024 * 1024, max_chars * 10):
+            raise ParseError("This DOCX file is too large.")
+
+
 def parse_document(
     data: bytes, extension: str, max_chars: int, max_pages: int, ocr: OCRProvider | None = None
 ) -> ParsedDocument:
@@ -59,13 +74,7 @@ def parse_document(
                     if sum(len(p.text) for p in pages) > max_chars:
                         raise ParseError("This document is too long.")
         elif extension == ".docx":
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                if "word/document.xml" not in archive.namelist():
-                    raise ParseError("This is not a valid DOCX file.")
-                if sum(x.file_size for x in archive.infolist()) > max(
-                    10 * 1024 * 1024, max_chars * 10
-                ):
-                    raise ParseError("This DOCX file is too large.")
+            check_docx(data, max_chars)
             doc = DocxDocument(io.BytesIO(data))
             # iter_inner_content preserves the order of body paragraphs and tables.
             blocks: list[str] = []

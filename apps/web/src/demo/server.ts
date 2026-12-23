@@ -11,13 +11,8 @@ import type {
   Workspace,
 } from "@/lib/api";
 import corpus from "./corpus.json";
-import {
-  answerQuestion,
-  chunkPages,
-  INSUFFICIENT,
-  type Chunk,
-  type Page,
-} from "./retrieval";
+import { DocxError, readDocx } from "./docx";
+import { answerQuestion, chunkPages, type Chunk, type Page } from "./retrieval";
 
 type StoredDocument = DocumentRecord & {
   sha256: string;
@@ -38,6 +33,7 @@ const SAMPLE_SIZES: Record<string, number> = {
   "northstar-incident-response-handbook.pdf": 7219,
   "asteron-vendor-access-standard.docx": 38989,
   "meridian-data-export-policy.txt": 2081,
+  "nile-store-returns-ar.txt": 1155,
 };
 export const DEMO_MAX_UPLOAD = 1024 * 1024;
 
@@ -300,7 +296,7 @@ export async function demoRequest<T>(
     const { chunks, pageText } = chunksFor(state, ws, body.document_ids);
     const answer = chunks.length
       ? answerQuestion(question, chunks, pageText)
-      : { answer: INSUFFICIENT, chunks: [], insufficient: true };
+      : answerQuestion(question, [], () => "");
     const citations: Citation[] = answer.chunks.map((c) => ({
       document_id: c.documentId,
       filename: c.filename,
@@ -332,10 +328,7 @@ export async function demoRequest<T>(
     });
   }
 
-  throw new DemoError(
-    `Not available in the demo.`,
-    404,
-  );
+  throw new DemoError(`Not available in the demo.`, 404);
 }
 
 async function sha256(text: string) {
@@ -348,7 +341,7 @@ async function sha256(text: string) {
   ).join("");
 }
 
-// TXT is parsed in the browser. PDF and DOCX need the server-side parsers.
+// TXT and DOCX are parsed in the browser. PDF needs the server-side parser.
 export async function demoUpload(
   workspaceId: string,
   file: File,
@@ -356,9 +349,10 @@ export async function demoUpload(
 ): Promise<DocumentRecord> {
   const state = load();
   requireWorkspace(state, workspaceId);
-  if (!/\.txt$/i.test(file.name))
+  const word = /\.docx$/i.test(file.name);
+  if (!word && !/\.txt$/i.test(file.name))
     throw new DemoError(
-      "The demo reads TXT files only. The full version also reads PDF and DOCX.",
+      "The demo reads Word and TXT files. The full version also reads PDF.",
     );
   for (const step of [25, 60, 100]) {
     await wait(150);
@@ -366,14 +360,17 @@ export async function demoUpload(
   }
   let text: string;
   try {
-    text = new TextDecoder("utf-8", { fatal: true })
-      .decode(await file.arrayBuffer())
-      .replace(/^﻿/, "");
-  } catch {
+    const data = await file.arrayBuffer();
+    text = word
+      ? await readDocx(data)
+      : new TextDecoder("utf-8", { fatal: true })
+          .decode(data)
+          .replace(/^\uFEFF/, "");
+  } catch (error) {
+    if (error instanceof DocxError) throw new DemoError(error.message);
     throw new DemoError("This text file could not be read. Save it as UTF-8.");
   }
-  if (!text.trim())
-    throw new DemoError("This file has no text.");
+  if (!text.trim()) throw new DemoError("This file has no text.");
   const hash = await sha256(text);
   if (
     state.documents.some(
@@ -388,7 +385,9 @@ export async function demoUpload(
     id: docId,
     workspace_id: workspaceId,
     filename: file.name,
-    content_type: "text/plain",
+    content_type: word
+      ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      : "text/plain",
     file_size: file.size,
     status: "ready",
     chunk_count: chunkPages(docId, file.name, pages).length,

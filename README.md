@@ -189,6 +189,7 @@ See [.env.example](.env.example) for every setting.
 | DATABASE_URL | local PostgreSQL URL | Async SQLAlchemy connection |
 | STORAGE_DIR | storage | Original-file directory; Compose uses /data |
 | CORS_ORIGINS | localhost:3000 JSON list | Explicit allowed browser origins |
+| ALLOWED_HOSTS | localhost, 127.0.0.1, api | Host names the API answers to. Add yours if you use another name |
 | MAX_UPLOAD_BYTES | 20 MiB | Per-file cap; total request has 1 MiB multipart allowance |
 | MAX_DOCUMENT_CHARS / MAX_PAGES | 2M / 500 | Extraction limits |
 | CHUNK_WORDS / CHUNK_OVERLAP | 350 / 50 | Replaceable word-window baseline |

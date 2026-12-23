@@ -107,7 +107,7 @@ async def test_stream_endpoint_saves_the_exchange(db, tmp_path):  # noqa: F811
     app.dependency_overrides[get_provider] = lambda: provider
     try:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
         ) as client:
             workspace_id = (await client.post("/workspaces", json={"name": "SSE"})).json()["id"]
             db.info.setdefault("workspaces", []).append(UUID(workspace_id))

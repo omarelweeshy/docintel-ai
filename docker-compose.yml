@@ -28,6 +28,7 @@ services:
       OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
       STORAGE_DIR: /data
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
+      ALLOWED_HOSTS: '${ALLOWED_HOSTS:-["localhost","127.0.0.1","api"]}'
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-20971520}
       MAX_DOCUMENT_CHARS: ${MAX_DOCUMENT_CHARS:-2000000}
       MAX_PAGES: ${MAX_PAGES:-500}

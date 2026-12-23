@@ -1,4 +1,7 @@
 services:
+  api:
+    environment:
+      ALLOWED_HOSTS: '["localhost","127.0.0.1","api","${LAN_ADDRESS}"]'
   lan-gateway:
     image: nginx:1.27-alpine
     environment:

@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     embedding_dimensions: int = Field(default=1024, ge=256, le=4096)
     ollama_num_ctx: int = Field(default=8192, ge=2048, le=32768)
     cors_origins: list[str] = ["http://localhost:3000"]
+    # There is no sign-in, so only these host names are served. This stops another website from
+    # reaching a local install by pointing its own name at 127.0.0.1 (DNS rebinding).
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1", "api"]
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
     max_document_chars: int = Field(default=2_000_000, gt=0)
     max_pages: int = Field(default=500, gt=0)

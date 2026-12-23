@@ -9,7 +9,6 @@ configured, and raise ParseError otherwise.
 
 import io
 import re
-import zipfile
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -18,7 +17,7 @@ import pymupdf
 from docx import Document as DocxDocument
 
 from app.core.errors import ParseError
-from app.services.parsing import OCRProvider, normalize_text
+from app.services.parsing import OCRProvider, check_docx, normalize_text
 
 BlockKind = Literal["heading", "text", "table_row"]
 
@@ -246,10 +245,8 @@ def pdf_blocks(
 # DOCX and TXT
 
 
-def docx_blocks(data: bytes) -> list[Block]:
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        if "word/document.xml" not in archive.namelist():
-            raise ParseError("This is not a valid DOCX file.")
+def docx_blocks(data: bytes, max_chars: int) -> list[Block]:
+    check_docx(data, max_chars)
     doc = DocxDocument(io.BytesIO(data))
     blocks: list[Block] = []
     for n, item in enumerate(doc.iter_inner_content()):
@@ -305,7 +302,7 @@ def parse_blocks(
         if extension == ".pdf":
             blocks, count = pdf_blocks(data, max_pages, ocr)
         elif extension == ".docx":
-            blocks, count = docx_blocks(data), None
+            blocks, count = docx_blocks(data, max_chars), None
         elif extension == ".txt":
             blocks, count = txt_blocks(data.decode("utf-8-sig", errors="strict")), None
         else:

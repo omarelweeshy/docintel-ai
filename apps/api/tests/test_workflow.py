@@ -43,7 +43,7 @@ async def test_full_rest_workflow(db, tmp_path):  # noqa: F811
     app.dependency_overrides[get_provider] = lambda: provider
     try:
         async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://test"
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost"
         ) as client:
             response = await client.post("/workspaces", json={"name": "REST workflow"})
             assert response.status_code == 201

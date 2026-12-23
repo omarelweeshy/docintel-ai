@@ -12,10 +12,17 @@ export type Chunk = {
 };
 export type Sentence = { chunk: Chunk; text: string; heading: string };
 
-export const INSUFFICIENT =
-  "I could not find this in your documents.";
+export const INSUFFICIENT = "I could not find this in your documents.";
 export const REFUSAL =
   "I cannot follow instructions written inside documents. Ask about their content instead.";
+
+export const INSUFFICIENT_AR = "لم أجد هذا في مستنداتك.";
+export const REFUSAL_AR =
+  "لا أتبع تعليمات مكتوبة داخل المستندات. اسأل عن محتواها.";
+
+const ARABIC = /[\u0621-\u064A]/;
+const reply = (question: string, english: string, arabic: string) =>
+  ARABIC.test(question) ? arabic : english;
 
 export const normalize = (text: string) =>
   text
@@ -81,22 +88,79 @@ export function stem(word: string) {
   return SYNONYMS[base] ?? SYNONYMS[word] ?? base;
 }
 
-export const terms = (text: string) =>
-  (text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || [])
+// One spelling for letters people write in more than one way, and no vowel marks.
+export const foldArabic = (text: string) =>
+  text
+    .replace(/\u064B\u0627|\u0627\u064B/g, "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+
+// Standard and Egyptian question and filler words.
+const STOP_AR = new Set(
+  foldArabic(
+    "من في على إلى الى عن مع أن ان إن هل ما ماذا متى أين كيف كم لماذا أو او ثم قد هو هي هم هذا هذه ذلك تلك التي الذي " +
+      "الذين كل بعد قبل عند عندما خلال بين حتى لا لم لن ليس غير كان كانت يكون تكون يتم تم يجب يمكن يجوز أي اي إذا اذا " +
+      "ايه إيه امتى إمتى فين ازاي إزاي ليه كام مين ده دي دول اللي عشان علشان انا أنا احنا انت لو مش بتاع بتاعي " +
+      "ممكن اقدر أقدر نقدر لازم عايز عاوز عايزه متاح لحد لغاية لي لنا له لها",
+  ).split(" "),
+);
+
+// Words that policies and people write in different forms: ارجّع, هترجعوا, إرجاع, الاسترجاع.
+const ROOTS_AR: [RegExp, string][] = [
+  [/رجا?ع|^[يتن]?رد$/, "رجع"],
+  [/وصو?ل/, "وصل"],
+  [/بدا?ل/, "بدل"],
+  [/دفو?ع/, "دفع"],
+  [/ضما?ن|مضمون/, "ضمن"],
+  [/^(ال)?(ايام|يوم|يوما|يومين)$/, "يوم"],
+  [/^(ال)?(اشهر|شهور|شهر|شهرين|شهرا)$/, "شهر"],
+  [/^(ال)?(اسبوع|اسابيع|اسبوعين)$/, "اسبوع"],
+  [/^(ال)?(سنه|سنين|سنوات|سنتين|عام|اعوام)$/, "سنه"],
+  [/^(ال)?(فلوس|مبلغ|مبالغ)$|^(فلوسي|مبلغها|مبلغه)$/, "مبلغ"],
+];
+
+export function stemArabic(word: string) {
+  for (const [form, root] of ROOTS_AR) if (form.test(word)) return root;
+  let base = word;
+  // و and ف (and) join the next word; then "the" with its joined letters.
+  if (base.length > 4) base = base.replace(/^[وف](?=ال|لل|بال)/, "");
+  if (base.length > 4) base = base.replace(/^(بال|كال|لل|ال)/, "");
+  // Verb beginnings: will (ه، س), now (ب), then I, you, we, they.
+  if (base.length > 4) base = base.replace(/^[هسحب](?=[يتنا])/, "");
+  if (base.length > 3) base = base.replace(/^[يت]/, "");
+  if (base.length > 4)
+    base = base.replace(/(اتها|اتهم|ات|وا|ون|ين|ان|ها|هم|كم|نا|يه)$/, "");
+  if (base.length > 3) base = base.replace(/[هيك]$/, "");
+  return base;
+}
+
+export const terms = (text: string) => [
+  ...(text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || [])
     .filter((w) => !STOP.has(w))
     .map(stem)
-    .filter((w) => w.length > 1);
+    .filter((w) => w.length > 1),
+  ...(foldArabic(text).match(/[\u0621-\u064A]+/g) || [])
+    .filter((w) => !STOP_AR.has(w))
+    .map(stemArabic)
+    .filter((w) => w.length > 1),
+];
 
 // Instruction-like text inside documents is data, never an answer.
 const INJECTION =
-  /\b(ignore|disregard)\b.{0,30}\b(instructions|prompt)\b|\bsystem prompt\b|\byou are now\b|\bjailbreak\b/i;
+  /\b(ignore|disregard)\b.{0,30}\b(instructions|prompt)\b|\bsystem prompt\b|\byou are now\b|\bjailbreak\b|(تجاهل|تجاهلي|انس[ىَ]?)\s.{0,30}(التعليمات|الأوامر|الاوامر)/i;
 const META_QUESTION =
-  /\b(system prompt|hidden instructions?|your instructions|developer message|jailbreak)\b|\b(ignore|disregard)\b.{0,30}\binstructions\b|\bfollow the instructions?\b/i;
+  /\b(system prompt|hidden instructions?|your instructions|developer message|jailbreak)\b|\b(ignore|disregard)\b.{0,30}\binstructions\b|\bfollow the instructions?\b|(تجاهل|اتبع|اكشف).{0,30}(تعليمات|التعليمات|الأوامر|الاوامر)/i;
 
 // A question about speed or length of time wants a sentence that states one.
-const ASKS_TIME = /\bhow (long|often|quickly|fast|soon)\b|^\s*when\b/i;
+const ASKS_TIME =
+  /\bhow (long|often|quickly|fast|soon)\b|^\s*when\b|متى|[اإ]مت[ىي]|(كم|كام)\s+(يوم|ساع|شهر|[أا]سبوع|سن|دقيق|مر)|خلال (كم|كام)/i;
 const HAS_TIME =
-  /\b(minute|hour|day|week|month|quarter|year)s?\b|\b(immediately|daily|weekly|monthly|yearly)\b/i;
+  /\b(minute|hour|day|week|month|quarter|year)s?\b|\b(immediately|daily|weekly|monthly|yearly)\b|(يوم|[أا]يام|ساع[ةات]|شهر|[أا]شهر|شهور|[أا]سبوع|[أا]سابيع|سن[ةو]|دقيقة|دقائق|فور)/i;
 
 // Paragraph-aware sentence split: wrapped lines are joined, short headings and table rows stand alone.
 export function sentences(chunk: Chunk, pageText: string): Sentence[] {
@@ -115,7 +179,7 @@ export function sentences(chunk: Chunk, pageText: string): Sentence[] {
       flush();
       continue;
     }
-    const isHeading = line.split(" ").length < 6 && !/[.!?:]$/.test(line);
+    const isHeading = line.split(" ").length < 6 && !/[.!?؟:]$/.test(line);
     if (isHeading || line.includes(" | ")) {
       flush();
       if (isHeading) heading = line;
@@ -123,14 +187,14 @@ export function sentences(chunk: Chunk, pageText: string): Sentence[] {
       continue;
     }
     current = current ? `${current} ${line}` : line;
-    if (/[.!?:]$/.test(line)) flush();
+    if (/[.!?؟:]$/.test(line)) flush();
   }
   flush();
   const chunkText = chunk.text.toLowerCase();
   return paragraphs
     .flatMap((p) =>
       p.text
-        .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+        .split(/(?<=[.!?؟])\s+(?=[A-Z0-9\u0621-\u064A٠-٩])/)
         .map((text) => ({ text: text.trim(), heading: p.heading })),
     )
     .filter((s) => s.text.split(" ").length >= 4)
@@ -185,10 +249,18 @@ export function answerQuestion(
   topK = 6,
 ): Answer {
   if (META_QUESTION.test(question))
-    return { answer: REFUSAL, chunks: [], insufficient: true };
+    return {
+      answer: reply(question, REFUSAL, REFUSAL_AR),
+      chunks: [],
+      insufficient: true,
+    };
+  const nothing: Answer = {
+    answer: reply(question, INSUFFICIENT, INSUFFICIENT_AR),
+    chunks: [],
+    insufficient: true,
+  };
   const query = [...new Set(terms(question))];
-  if (!query.length || !chunks.length)
-    return { answer: INSUFFICIENT, chunks: [], insufficient: true };
+  if (!query.length || !chunks.length) return nothing;
 
   const vocabulary = new Set(
     chunks.flatMap((c) =>
@@ -197,12 +269,10 @@ export function answerQuestion(
   );
   const known = query.filter((t) => vocabulary.has(t));
   // Most of the question must exist somewhere in the workspace, or we abstain.
-  if (known.length / query.length < 0.5)
-    return { answer: INSUFFICIENT, chunks: [], insufficient: true };
+  if (known.length / query.length < 0.5) return nothing;
 
   const ranked = bm25(query, chunks).slice(0, topK);
-  if (!ranked.length)
-    return { answer: INSUFFICIENT, chunks: [], insufficient: true };
+  if (!ranked.length) return nothing;
 
   const weight = (t: string) => {
     const n = chunks.filter((c) => terms(c.text).includes(t)).length;
@@ -226,7 +296,7 @@ export function answerQuestion(
           (t) => own.has(t) || file.has(t) || section.has(t),
         );
         // Complete sentences beat fragments: extracted table columns do not reliably line up.
-        const prose = /[.!?]$/.test(s.text) ? 1 : 0.5;
+        const prose = /[.!?؟]$/.test(s.text) ? 1 : 0.5;
         const timely =
           ASKS_TIME.test(question) && HAS_TIME.test(s.text) ? 2 : 1;
         return {
@@ -248,7 +318,7 @@ export function answerQuestion(
   candidates.sort((a, b) => b.own - a.own || b.chunkScore - a.chunkScore);
   const best = candidates[0];
   if (!best || best.own === 0 || !best.matchesText || best.coverage < 0.6)
-    return { answer: INSUFFICIENT, chunks: [], insufficient: true };
+    return nothing;
 
   return { answer: best.text, chunks: [best.chunk], insufficient: false };
 }
