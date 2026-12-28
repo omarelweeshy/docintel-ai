@@ -24,7 +24,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.4",
     "autoprefixer": "^10.6.2",
-    "eslint": "^9.22.0",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "postcss": "^8.5.32",
