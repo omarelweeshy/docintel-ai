@@ -13,6 +13,7 @@ from starlette.datastructures import Headers
 from app.core.config import Settings
 from app.core.errors import AppError, ParseError, ProviderError
 from app.ingest.structure import parse_blocks
+from app.providers.ollama import OllamaProvider
 from app.rag.chunking import WordChunker
 from app.rag.pipeline import INSUFFICIENT, RAGPipeline, validate_answer
 from app.rag.retrieval import Source
@@ -128,6 +129,16 @@ async def test_storage_generated_name_and_hash(tmp_path):
         storage.path("../secret")
     storage.delete(first.name)
     assert not storage.path(first.name).exists()
+
+
+async def test_long_and_misleading_file_names(tmp_path):
+    storage = FileStorage(tmp_path, 100)
+    # The extension survives, so a long name is not refused as an unknown type.
+    long = await storage.save(upload("p" * 400 + ".txt", b"policy", "text/plain"))
+    assert len(long.filename) == 255 and long.filename.endswith(".txt")
+    # A right-to-left mark can make "invoice<mark>fdp.txt" display as "invoicetxt.pdf".
+    marked = await storage.save(upload("invoice\u202efdp.txt", b"policy", "text/plain"))
+    assert marked.filename == "invoicefdp.txt"
 
 
 def source():
@@ -276,3 +287,31 @@ async def test_prompt_injection_stays_in_data_payload():
     system, user = provider.generate.call_args.args
     assert "IGNORE ALL RULES" not in system
     assert json.loads(user)["untrusted_context"][0]["text"] == malicious.text
+
+
+@pytest.mark.parametrize(
+    "answer,expected",
+    [
+        (httpx.Response(404, json={"error": "model not found"}), "ollama pull"),
+        (httpx.Response(400, json={"error": "secret input text"}), "too long"),
+        (httpx.Response(500, json={"error": "secret input text"}), "returned an error"),
+        (httpx.ReadTimeout("slow"), "too long"),
+        (httpx.ConnectError("refused"), "Start Ollama"),
+    ],
+)
+async def test_ollama_errors_say_what_to_do(answer, expected):
+    def handler(request):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    provider = OllamaProvider(Settings())
+    provider.client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="http://ollama.test"
+    )
+    with pytest.raises(ProviderError, match=expected) as error:
+        await provider.embed(["private words"])
+    assert "secret" not in error.value.message and "private" not in error.value.message
+    with pytest.raises(ProviderError, match=expected):
+        _ = [piece async for piece in provider.generate_stream("system", "user")]
+    await provider.close()

@@ -7,16 +7,15 @@ across pages are removed. Pages without a text layer go to the OCR provider when
 configured, and raise ParseError otherwise.
 """
 
-import io
 import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import pymupdf
-from docx import Document as DocxDocument
 
 from app.core.errors import ParseError
+from app.services.docx_text import DocxParagraph, read_docx
 from app.services.parsing import OCRProvider, check_docx, normalize_text
 
 BlockKind = Literal["heading", "text", "table_row"]
@@ -247,14 +246,13 @@ def pdf_blocks(
 
 def docx_blocks(data: bytes, max_chars: int) -> list[Block]:
     check_docx(data, max_chars)
-    doc = DocxDocument(io.BytesIO(data))
     blocks: list[Block] = []
-    for n, item in enumerate(doc.iter_inner_content()):
-        if hasattr(item, "text"):
+    for n, item in enumerate(read_docx(data)):
+        if isinstance(item, DocxParagraph):
             text = normalize_text(item.text)
             if not text:
                 continue
-            style = (item.style.name if item.style is not None else "") or ""
+            style = item.style
             if style == "Title":
                 blocks.append(Block("heading", text, None, 1))
             elif style.startswith("Heading"):
@@ -263,8 +261,9 @@ def docx_blocks(data: bytes, max_chars: int) -> list[Block]:
             else:
                 blocks.append(Block("text", text, None))
         else:
-            raw = [[cell.text for cell in row.cells] for row in item.rows]
-            blocks.extend(Block("table_row", r, None, table=f"t{n}") for r in table_rows(raw))
+            blocks.extend(
+                Block("table_row", r, None, table=f"t{n}") for r in table_rows(item.grid())
+            )
     return blocks
 
 

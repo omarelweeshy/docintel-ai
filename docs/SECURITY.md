@@ -11,9 +11,11 @@ Inputs to distrust: browser JSON, filenames, MIME declarations, document bytes, 
 ## Implemented controls
 
 - Server-only environment secrets; no key in browser bundle or committed env files.
+- Only the host names in `ALLOWED_HOSTS` are served, which stops another site from pointing its own name at 127.0.0.1 (DNS rebinding).
+- Changes (POST, DELETE) requested by a page on another site are refused by their `Origin`, because CORS alone would hide the answer but still accept a plain form post. Programs that send no `Origin`, such as curl, are not affected.
 - Explicit CORS origins and loopback Compose bindings by default. The optional Windows `-Lan` mode adds one Nginx gateway bound to the active LAN address; it allowlists the detected local `/24` subnet and keeps the application and database ports loopback-bound. CORS is not authentication.
-- Generated storage names with strict validation; user filenames are display metadata only.
-- File/request size caps, extension/MIME checks, format signatures, UTF-8 validation, PDF page/text limits, DOCX decompressed size check and chunk limits.
+- Generated storage names with strict validation; user filenames are display metadata only, without folders, control characters or marks that reverse the text.
+- File/request size caps, extension/MIME checks, format signatures, UTF-8 validation, PDF page/text limits, DOCX decompressed size and entry count checks, and chunk limits.
 - No executable document operations, tools, remote URL fetching, or agents.
 - SQLAlchemy bound parameters and workspace predicates on resource access/retrieval.
 - SHA-256 workspace uniqueness, database FK cascades, atomic final chunk insertion.
@@ -44,12 +46,13 @@ Original/index deletion leaves historical answers and citation snippets. Delete 
 ## Remaining risks
 
 - No identity, authorization, quotas, rate limiting, tenant billing or abuse prevention.
-- No malware scanning, parser subprocess isolation, hard CPU timeout, ZIP entry count cap or memory/container resource limits. PDF/DOCX parsers process hostile formats; size caps are not complete denial-of-service protection.
+- No malware scanning, parser subprocess isolation, hard CPU timeout or memory/container resource limits. PDF/DOCX parsers process hostile formats; size caps are not complete denial-of-service protection.
 - Total-body buffering consumes memory per concurrent request. Concurrent uploads are not globally limited.
-- Long inline tasks can be interrupted. A hard crash may leave processing rows/orphan files; no startup watchdog or durable retry queue.
+- Inline ingestion can be interrupted. After a hard crash the next start marks those documents failed, but their files stay on disk until the document is deleted. Queue mode resumes them instead.
 - Storage files and relational rows cannot commit atomically. Cleanup failure needs operator action.
 - Database credentials in Compose are local-development defaults; the API role owns schema. Separate migration/runtime roles are future hardening.
-- No TLS/reverse proxy, backup/restore validation, CSP rollout, image-signing, SBOM or formal dependency license review.
+- The web app's Content-Security-Policy allows inline scripts, which Next.js needs for static pages.
+- No TLS/reverse proxy, backup/restore validation, image-signing, SBOM or formal dependency license review.
 - Vector proximity and top-k rank do not establish answer correctness or resistance to poisoned documents.
 - Logs include request timing/status and document IDs. Infrastructure logs and unexpected runtime tracebacks require independent retention/redaction controls.
 - UI configuration flag indicates a key is present, not that it is valid or funded.

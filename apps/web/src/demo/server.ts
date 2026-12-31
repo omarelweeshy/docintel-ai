@@ -320,7 +320,11 @@ export async function demoRequest<T>(
       citations,
       created_at: now(),
     };
-    save({ ...state, messages: [...state.messages, user, assistant] });
+    // Read again: the conversation can be deleted, or a file added, while this one waited.
+    const latest = load();
+    if (!latest.conversations.some((c) => c.id === conversation.id))
+      throw new DemoError("Conversation not found.", 404);
+    save({ ...latest, messages: [...latest.messages, user, assistant] });
     return result({
       answer: answer.answer,
       citations,
@@ -399,14 +403,28 @@ export async function demoUpload(
     sample: false,
     pages,
   };
-  save({ ...state, documents: [...state.documents, doc] });
+  // Read again: something else may have been saved while this file was read.
+  const latest = load();
+  save({ ...latest, documents: [...latest.documents, doc] });
   return publicDocument(doc);
 }
 
-// Sample originals are static files; uploaded text is rebuilt from what was stored.
-export function demoDownloadUrl(documentId: string) {
+// Sample originals are static files. For an uploaded file only its text was kept, so that is what
+// is saved. A deleted document has no link.
+export function demoDownload(documentId: string): {
+  href?: string;
+  download?: string;
+} {
   const doc = load().documents.find((d) => d.id === documentId);
-  if (!doc) return "#";
-  if (doc.sample) return `/demo/${doc.filename}`;
-  return `data:text/plain;charset=utf-8,${encodeURIComponent(doc.pages.map((p) => p.text).join("\n"))}`;
+  if (!doc) return {};
+  if (doc.sample)
+    return {
+      href: `/demo/${encodeURIComponent(doc.filename)}`,
+      download: doc.filename,
+    };
+  const text = doc.pages.map((p) => p.text).join("\n");
+  return {
+    href: `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`,
+    download: doc.filename.replace(/\.docx$/i, ".txt"),
+  };
 }

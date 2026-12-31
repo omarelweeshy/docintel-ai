@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,6 +30,7 @@ const links = [
 ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const { workspaceId, selectWorkspace, workspaces, error } = useWorkspace();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -49,7 +50,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   });
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Workspace and pages">
         <Link className="brand" href="/">
           <span className="brand-icon">
             <Layers3 size={23} />
@@ -63,6 +64,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="flex gap-2">
             <select
               id="workspace"
+              aria-label="Workspace"
               value={workspaceId}
               onChange={(e) => selectWorkspace(e.target.value)}
               disabled={!workspaces.length}
@@ -180,7 +182,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className="button secondary"
                 onClick={() => {
                   resetDemo();
-                  window.location.assign("/");
+                  void queryClient.resetQueries();
+                  router.push("/");
                 }}
               >
                 Reset demo

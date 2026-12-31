@@ -14,6 +14,14 @@ import {
   validateFile,
 } from "@/lib/api";
 
+const STAGES: Record<string, string> = {
+  queued: "Waiting for its turn",
+  starting: "Reading the document",
+  parsing: "Reading the document",
+  embedding: "Making it searchable",
+  "waiting to retry": "Waiting to try again",
+};
+
 export default function UploadPage() {
   const { workspaceId } = useWorkspace();
   const client = useQueryClient();
@@ -92,7 +100,8 @@ export default function UploadPage() {
       )}
       {config.data && !config.data.demo && !config.data.ai_configured && (
         <div className="notice">
-          The AI is not set up yet, so uploads will fail. Add your provider details first.
+          The AI is not set up yet, so uploads will fail. Add your provider
+          details first.
         </div>
       )}
       {!config.data?.demo && config.data?.ai_provider === "ollama" && (
@@ -144,7 +153,8 @@ export default function UploadPage() {
                 Browse files
               </button>
               <small>
-                {config.data?.demo ? "DOCX or TXT" : "PDF, DOCX or TXT"}, up to {Math.round(maxBytes / 1024 / 1024)} MB
+                {config.data?.demo ? "DOCX or TXT" : "PDF, DOCX or TXT"}, up to{" "}
+                {Math.round(maxBytes / 1024 / 1024)} MB
               </small>
               <input
                 ref={input}
@@ -182,7 +192,7 @@ export default function UploadPage() {
                     {progress < 100
                       ? "Uploading file"
                       : job
-                        ? `Indexing: ${job.stage}${job.attempts > 1 ? ` (attempt ${job.attempts} of ${job.max_attempts})` : ""}`
+                        ? `${STAGES[job.stage] ?? "Working"}${job.attempts > 1 ? ` (attempt ${job.attempts} of ${job.max_attempts})` : ""}`
                         : "Reading the document"}
                   </span>
                   <span>
@@ -220,24 +230,16 @@ export default function UploadPage() {
               </div>
             )}
           </section>
-          <aside className="upload-guide">
+          <aside className="upload-guide" aria-label="How it works">
             <h2>What happens next</h2>
             {[
-              [
-                "01",
-                "Check",
-                "We check the type, size and duplicates.",
-              ],
+              ["01", "Check", "We check the type, size and duplicates."],
               [
                 "02",
                 "Read",
                 "The text is split into passages with page numbers.",
               ],
-              [
-                "03",
-                "Search",
-                "The passages become searchable.",
-              ],
+              ["03", "Search", "The passages become searchable."],
             ].map(([n, title, text]) => (
               <div className="guide-step" key={n}>
                 <span>{n}</span>
@@ -248,9 +250,15 @@ export default function UploadPage() {
               </div>
             ))}
             <div className="guide-note">
-              <strong>Scanned files</strong>
+              <strong>
+                {config.data?.demo ? "Page numbers" : "Scanned files"}
+              </strong>
               <p>
-                PDFs need selectable text here. DOCX and TXT have no page numbers.
+                {config.data?.demo
+                  ? "DOCX and TXT files have no page numbers, so their sources show the passage."
+                  : config.data?.reads_scans
+                    ? "Scanned PDF pages in English are read too. It takes a few seconds a page."
+                    : "PDFs need text you can select. Scanned pages cannot be read here."}
               </p>
             </div>
           </aside>

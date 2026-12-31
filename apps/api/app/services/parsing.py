@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import pymupdf
-from docx import Document as DocxDocument
 
 from app.core.errors import ParseError
+from app.services.docx_text import DocxParagraph, read_docx
 
 
 @dataclass(frozen=True)
@@ -75,14 +75,9 @@ def parse_document(
                         raise ParseError("This document is too long.")
         elif extension == ".docx":
             check_docx(data, max_chars)
-            doc = DocxDocument(io.BytesIO(data))
-            # iter_inner_content preserves the order of body paragraphs and tables.
             blocks: list[str] = []
-            for block in doc.iter_inner_content():
-                if hasattr(block, "text"):
-                    blocks.append(block.text)
-                else:
-                    blocks.extend(" | ".join(cell.text for cell in row.cells) for row in block.rows)
+            for item in read_docx(data):
+                blocks.extend([item.text] if isinstance(item, DocxParagraph) else item.lines())
             pages = [Page(normalize_text("\n".join(blocks)), None)]
         elif extension == ".txt":
             pages = [Page(normalize_text(data.decode("utf-8-sig", errors="strict")), None)]

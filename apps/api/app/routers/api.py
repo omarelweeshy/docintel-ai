@@ -15,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_session
 from app.core.errors import AppError
 from app.ingest.jobs import JobQueue
+from app.ingest.ocr import ocr_provider
 from app.models.entities import Conversation, Document, IngestJob, Message, Workspace
 from app.observability.trace import Trace, bind_trace
 from app.providers.interfaces import AIProvider
@@ -76,6 +77,7 @@ async def public_config(settings: Config) -> dict[str, int | bool | str]:
         "ai_configured": settings.ai_provider == "ollama"
         or bool(settings.openai_api_key.get_secret_value()),
         "uses_history": settings.query_planning and settings.history_messages > 0,
+        "reads_scans": ocr_provider(settings.ocr_engine, settings.ocr_tessdata) is not None,
     }
 
 
@@ -315,8 +317,7 @@ async def prepare_chat(
     repo = CatalogRepository(session)
     await repo.conversation(body.workspace_id, body.conversation_id)
     if body.document_ids:
-        for document_id in body.document_ids:
-            await repo.document(body.workspace_id, document_id)
+        await repo.require_documents(body.workspace_id, body.document_ids)
     # Serialize exchanges in a conversation so history remains ordered.
     await session.execute(
         select(Conversation).where(Conversation.id == body.conversation_id).with_for_update()

@@ -1,6 +1,6 @@
 "use client";
 import { FileText, ChevronDown, Download } from "lucide-react";
-import { Citation, downloadUrl } from "@/lib/api";
+import { Citation, downloadLink } from "@/lib/api";
 export function Citations({
   citations,
   workspaceId,
@@ -29,7 +29,13 @@ export function Citations({
           </summary>
           <div className="citation-content">
             <blockquote dir="auto">{citation.snippet}</blockquote>
-            <a href={downloadUrl(citation.document_id, workspaceId)}>
+            <a
+              {...downloadLink(
+                citation.document_id,
+                workspaceId,
+                citation.filename,
+              )}
+            >
               <Download size={14} />
               Download document
             </a>

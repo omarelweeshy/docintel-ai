@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { api, Workspace } from "@/lib/api";
+import { readStored, writeStored } from "@/lib/storage";
 
 type WorkspaceContextValue = {
   workspaceId: string;
@@ -31,7 +32,7 @@ function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const client = useQueryClient();
   const stored = useSyncExternalStore(
     noChanges,
-    () => localStorage.getItem("docintel.workspace") || "",
+    () => readStored("docintel.workspace"),
     () => "",
   );
   const [picked, setPicked] = useState<string | null>(null);
@@ -46,7 +47,7 @@ function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     : workspaces[0]?.id || "";
   function selectWorkspace(id: string) {
     setPicked(id);
-    localStorage.setItem("docintel.workspace", id);
+    writeStored("docintel.workspace", id);
     void client.invalidateQueries({ queryKey: ["stats", id] });
   }
   return (

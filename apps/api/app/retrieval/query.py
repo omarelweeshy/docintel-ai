@@ -99,8 +99,10 @@ class QueryPlanner:
         except (ProviderError, ValueError, TypeError):
             # Planning is an optimisation. If it fails, answer with the question as asked.
             return PlannedQueries(question, question)
+        # A blank rewrite would search for nothing.
+        standalone = plan.standalone_question.strip() or question
         subs = [s.strip() for s in plan.sub_questions if s.strip()] if self.decompose else []
-        result = PlannedQueries(question, plan.standalone_question.strip(), subs, planned=True)
+        result = PlannedQueries(question, standalone, subs, planned=True)
         if (trace := current_trace()) is not None:
             # Lengths only: the trace never stores question or document text.
             trace.attributes["plan_rewritten"] = float(result.standalone != question)

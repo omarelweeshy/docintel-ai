@@ -60,6 +60,13 @@ async def test_planner_failure_falls_back_to_the_question() -> None:
     assert plan.queries == ["Compare A and B"] and not plan.planned
 
 
+async def test_a_blank_rewrite_falls_back_to_the_question() -> None:
+    provider = FakeProvider(QueryPlan(standalone_question="  "))
+    history = [HistoryTurn("user", "How long are logs kept?")]
+    plan = await QueryPlanner(provider).plan("And backups?", history)  # type: ignore[arg-type]
+    assert plan.queries == ["And backups?"]
+
+
 async def test_sub_questions_are_retrieved_and_fused() -> None:
     a, b, c = source("a"), source("b"), source("c")
     provider = FakeProvider(

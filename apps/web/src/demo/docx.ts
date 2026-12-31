@@ -1,9 +1,12 @@
 // Reads the text of a DOCX file in the browser, so the public demo can take Word files.
-// Output matches the API's parser: paragraphs in order, table rows as "a | b".
+// Same rules as the API's reader (apps/api/app/services/docx_text.py): paragraphs in order, table
+// rows as "a | b", with form fields, nested tables, text boxes and tracked insertions, and without
+// deleted text or empty form fields.
 
 const MAX_ENTRIES = 2000;
 const MAX_XML = 20 * 1024 * 1024;
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
 export class DocxError extends Error {}
 
@@ -82,24 +85,78 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>) {
   return out;
 }
 
-const kids = (el: Element, name: string) =>
-  [...el.children].filter((x) => x.namespaceURI === W && x.localName === name);
+// Wrappers a reader never notices, and parts that are not in the document as it reads now.
+const WRAPPERS = new Set(["sdt", "sdtContent", "ins", "moveTo", "customXml"]);
+const REMOVED = new Set(["del", "moveFrom", "pPr", "rPr"]);
 
-function paragraph(p: Element): string {
-  let text = "";
-  const walk = (node: Element) => {
-    for (const x of node.children) {
-      if (x.namespaceURI !== W) continue;
-      if (x.localName === "t") text += x.textContent ?? "";
-      else if (x.localName === "tab") text += " ";
-      else if (x.localName === "br" || x.localName === "cr") text += "\n";
-      // Deleted text in tracked changes is not part of the document.
-      else if (x.localName !== "del" && x.localName !== "pPr") walk(x);
-    }
-  };
-  walk(p);
-  return text;
+const isWord = (el: Element, ...names: string[]) =>
+  el.namespaceURI === W && names.includes(el.localName);
+const child = (el: Element | undefined, name: string) =>
+  el && [...el.children].find((x) => isWord(x, name));
+
+const nodes = (parent: Element) =>
+  [...parent.children].filter((x) => {
+    if (x.namespaceURI !== W) return true;
+    if (REMOVED.has(x.localName)) return false;
+    // An empty form field shows "Click here to enter text".
+    return !(
+      x.localName === "sdt" && child(child(x, "sdtPr"), "showingPlcHdr")
+    );
+  });
+
+/** Child elements of one kind, looking through wrappers. */
+const parts = (parent: Element, name: string): Element[] =>
+  nodes(parent).flatMap((x) =>
+    isWord(x, name) ? [x] : isWord(x, ...WRAPPERS) ? parts(x, name) : [],
+  );
+
+function inline(parent: Element): string {
+  return nodes(parent)
+    .map((x) => {
+      if (isWord(x, "t")) return x.textContent ?? "";
+      if (isWord(x, "tab")) return " ";
+      if (isWord(x, "br", "cr")) return "\n";
+      if (isWord(x, "noBreakHyphen")) return "-";
+      if (isWord(x, "txbxContent")) return `\n${lines(x).join("\n")}\n`;
+      // Word saves a text box in a new and an old format. Read the first one only.
+      if (x.namespaceURI === MC && x.localName === "AlternateContent")
+        return x.firstElementChild ? inline(x.firstElementChild) : "";
+      return inline(x);
+    })
+    .join("");
 }
+
+function rows(table: Element): string[] {
+  const above = new Map<number, string>();
+  return parts(table, "tr")
+    .filter((row) => !child(child(row, "trPr"), "del"))
+    .map((row) => {
+      let column = 0;
+      return parts(row, "tc")
+        .map((cell) => {
+          const settings = child(cell, "tcPr");
+          const merge = child(settings, "vMerge");
+          // The lower part of a cell that covers several rows: its text applies here too.
+          const text =
+            merge && merge.getAttributeNS(W, "val") !== "restart"
+              ? (above.get(column) ?? "")
+              : lines(cell).join(" ").trim();
+          above.set(column, text);
+          const span = child(settings, "gridSpan")?.getAttributeNS(W, "val");
+          column += Math.max(1, Number(span) || 1);
+          return text;
+        })
+        .join(" | ");
+    });
+}
+
+/** Paragraphs and table rows in reading order. */
+const lines = (parent: Element): string[] =>
+  nodes(parent).flatMap((x) => {
+    if (isWord(x, "p")) return [inline(x)];
+    if (isWord(x, "tbl")) return rows(x);
+    return isWord(x, ...WRAPPERS) ? lines(x) : [];
+  });
 
 export async function readDocx(data: ArrayBuffer): Promise<string> {
   let xml: string;
@@ -115,23 +172,8 @@ export async function readDocx(data: ArrayBuffer): Promise<string> {
   const body = doc.getElementsByTagNameNS(W, "body")[0];
   if (!body || doc.getElementsByTagName("parsererror").length)
     throw new DocxError("This DOCX file could not be read.");
-  const blocks: string[] = [];
-  const read = (parent: Element) => {
-    for (const x of parent.children) {
-      if (x.namespaceURI !== W) continue;
-      if (x.localName === "p") blocks.push(paragraph(x));
-      else if (x.localName === "tbl")
-        for (const row of kids(x, "tr"))
-          blocks.push(
-            kids(row, "tc")
-              .map((cell) => kids(cell, "p").map(paragraph).join(" ").trim())
-              .join(" | "),
-          );
-      else if (x.localName === "sdt")
-        kids(x, "sdtContent").forEach((content) => read(content));
-    }
-  };
-  read(body);
   // A blank line between blocks keeps each paragraph and row on its own.
-  return blocks.filter((x) => x.trim()).join("\n\n");
+  return lines(body)
+    .filter((x) => x.trim())
+    .join("\n\n");
 }

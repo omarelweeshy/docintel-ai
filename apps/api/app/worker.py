@@ -6,10 +6,13 @@ claimable again when its lease expires).
 """
 
 import asyncio
+import contextlib
 import logging
 import os
 import signal
 import socket
+import time
+from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -31,9 +34,39 @@ logger = logging.getLogger("app.worker")
 # Failures that will not succeed on retry: bad files and documents deleted mid-run.
 PERMANENT = (ParseError,)
 
+# A job is given up after this long, so a file that hangs the parser does not keep its lease.
+MAX_JOB_SECONDS = 3600.0
+
 
 def worker_name() -> str:
     return f"{socket.gethostname()}-{os.getpid()}-{uuid4().hex[:6]}"
+
+
+@contextlib.asynccontextmanager
+async def keep_lease(
+    job: IngestJob, factory: async_sessionmaker[AsyncSession], lease_seconds: float
+) -> AsyncIterator[None]:
+    """Renew the job's lease in the background. Reading a long scan reports no progress for many
+    minutes, and without this another worker would start the same document again."""
+
+    async def renew() -> None:
+        deadline = time.monotonic() + MAX_JOB_SECONDS
+        while time.monotonic() < deadline:
+            await asyncio.sleep(lease_seconds / 3)
+            try:
+                async with factory() as session:
+                    if not await JobQueue(session, lease_seconds).renew(job):
+                        return
+            except Exception:
+                logger.exception("ingest_lease_renewal_failed", extra={"job_id": str(job.id)})
+
+    task = asyncio.create_task(renew())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
 async def run_job(
@@ -64,13 +97,14 @@ async def run_job(
         )
         try:
             data = storage.path(document.storage_name).read_bytes()
-            await service.index(
-                document.id,
-                data,
-                Path(document.storage_name).suffix,
-                document.filename,
-                progress,
-            )
+            async with keep_lease(job, factory, settings.job_lease_seconds):
+                await service.index(
+                    document.id,
+                    data,
+                    Path(document.storage_name).suffix,
+                    document.filename,
+                    progress,
+                )
         except AppError as exc:
             await session.rollback()
             if exc.code == "lease_lost":
@@ -95,7 +129,9 @@ async def run_job(
             logger.exception("ingest_job_error", extra={"job_id": str(job.id)})
             await queue.fail(job, "Processing failed unexpectedly.", retryable=True)
             return
-    await queue.succeed(job)
+    if not await queue.succeed(job):
+        logger.warning("ingest_job_lease_lost", extra={"job_id": str(job.id)})
+        return
     logger.info("ingest_job_succeeded", extra={"job_id": str(job.id), "attempt": job.attempts})
 
 

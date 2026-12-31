@@ -29,6 +29,16 @@ class CatalogRepository:
             raise AppError("not_found", "Document not found in this workspace.", 404)
         return document
 
+    async def require_documents(self, workspace_id: UUID, document_ids: list[UUID]) -> None:
+        wanted = set(document_ids)
+        found = await self.session.scalar(
+            select(func.count()).where(
+                Document.id.in_(wanted), Document.workspace_id == workspace_id
+            )
+        )
+        if found != len(wanted):
+            raise AppError("not_found", "Document not found in this workspace.", 404)
+
     async def duplicate(self, workspace_id: UUID, sha256: str) -> Document | None:
         return cast(
             Document | None,

@@ -5,15 +5,19 @@ code or date in an answer sentence must appear in the text it cites, and most of
 words must too. It catches the most damaging failure for policy documents (a wrong number or
 deadline) without any extra model. It cannot judge paraphrase or negation; an NLI verifier is the
 planned replacement and the evaluation reports how often this check is wrong.
+
+Words are compared in any script, not only English: accents and Arabic vowel marks are ignored,
+Arabic-Indic digits count as digits, and a sentence with no words to compare is not "supported".
 """
 
 import re
 import unicodedata
 from dataclasses import dataclass
 
-_TOKEN = re.compile(r"[0-9a-z]+(?:[.,:/\-][0-9a-z]+)*")
-# A sentence ends at . ! ? ; followed by whitespace, so "1.1" and "e.g.," do not split it.
-_SENTENCE = re.compile(r"\S.*?(?:[.!?;](?=\s|$)|\n|$)", re.S)
+_TOKEN = re.compile(r"[^\W_]+(?:[.,:/\-][^\W_]+)*")
+# A sentence ends at . ! ? ; (and the Arabic ؟ ؛) followed by whitespace, so "1.1" and "e.g.," do
+# not split it.
+_SENTENCE = re.compile(r"\S.*?(?:[.!?;؟؛](?=\s|$)|\n|$)", re.S)
 STOPWORDS = frozenset(
     """a about above after again all also am an and any are as at be because been before being
     below between both but by can could did do does doing down during each either few for from
@@ -24,16 +28,30 @@ STOPWORDS = frozenset(
     whom why will with within without would you your according document documents states stated
     says said provided text passage passages""".split()
 )
+# The same for Arabic, in the spelling _normalise produces.
+STOPWORDS_AR = frozenset(
+    """من في علي الي عن مع ان او ثم قد هو هي هم هذا هذه ذلك تلك التي الذي الذين كل بعد قبل عند خلال
+    بين حتي لا لم لن ليس غير كان كانت يكون تكون يتم تم يجب يمكن ما كما اي اذا وفقا حسب المستند
+    الوثيقه النص""".split()
+)
+# Letters written in more than one way, the stretching mark, and Arabic number punctuation.
+_FOLD = str.maketrans({"ى": "ي", "ة": "ه", "ـ": None, "٫": ".", "٬": ",", "٪": "%"})
 
 
 def _normalise(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).casefold()
+    # Splitting letters from their marks and dropping the marks makes "café" and "cafe" one word,
+    # and does the same for Arabic vowels and for أ إ آ ا.
+    text = unicodedata.normalize("NFKD", text).casefold()
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn").translate(_FOLD)
+    text = "".join(str(unicodedata.digit(c, c)) if c.isdigit() else c for c in text)
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)  # 1,842 -> 1842
     return text.replace("%", " percent ")
 
 
 def content_tokens(text: str) -> list[str]:
-    return [t for t in _TOKEN.findall(_normalise(text)) if t not in STOPWORDS]
+    return [
+        t for t in _TOKEN.findall(_normalise(text)) if t not in STOPWORDS and t not in STOPWORDS_AR
+    ]
 
 
 def number_tokens(text: str) -> set[str]:
@@ -41,6 +59,10 @@ def number_tokens(text: str) -> set[str]:
 
 
 def _stem(token: str) -> str:
+    if "\u0621" <= token[0] <= "\u064a":
+        # "the", "and the", "by the" and "for the" are written joined to the Arabic word.
+        token = re.sub(r"^[وف]?(?:ال|بال|لل)(?=\w{3})", "", token)
+        return re.sub(r"(?<=\w{3})(?:ات|ون|ين|ان|ها|هم|ه|ي)$", "", token)
     for suffix in ("ing", "ed", "es", "s"):
         if len(token) > len(suffix) + 3 and token.endswith(suffix):
             return token[: -len(suffix)]
@@ -92,5 +114,9 @@ def check_support(sentence: str, cited_texts: list[str], min_coverage: float = 0
     missing = sorted(n for n in number_tokens(sentence) if n not in have_numbers)
     words = [_stem(t) for t in content_tokens(sentence) if not any(c.isdigit() for c in t)]
     have = {_stem(t) for t in content_tokens(evidence)}
-    coverage = sum(1 for w in words if w in have) / len(words) if words else 1.0
+    if words:
+        coverage = sum(1 for w in words if w in have) / len(words)
+    else:
+        # Only numbers ("365.") can still be checked; nothing at all cannot be.
+        coverage = 1.0 if number_tokens(sentence) else 0.0
     return Support(not missing and coverage >= min_coverage, round(coverage, 3), missing)

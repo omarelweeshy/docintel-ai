@@ -40,7 +40,7 @@ Each decision is a Phase 1 choice with a specific replacement trigger.
 
 **Alternatives:** Universal extraction service, Unstructured, cloud document intelligence, Tesseract OCR.
 
-**Tradeoffs:** Scans, blank PDF pages, complex layouts and DOCX headers/text boxes are unsupported. An OCRProvider protocol defines the next boundary. Review PyMuPDF licensing before commercial distribution; dependency licensing is a release task.
+**Tradeoffs:** Scans, blank PDF pages, complex layouts and DOCX headers are unsupported. An OCRProvider protocol defines the next boundary. Review PyMuPDF licensing before commercial distribution; dependency licensing is a release task.
 
 ## 5. Separate embedding and generation protocols
 

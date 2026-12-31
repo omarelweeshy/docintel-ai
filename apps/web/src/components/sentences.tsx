@@ -29,7 +29,7 @@ export function SentenceAnswer({
   const snippet = open !== null ? citations[open.citation]?.snippet : undefined;
   return (
     <div className="sentence-answer">
-      <p>
+      <p dir="auto">
         {sentences.map((sentence, i) => (
           <Fragment key={i}>
             <span
@@ -90,7 +90,7 @@ export function SentenceAnswer({
             {citations[open.citation].page_number !== null &&
               `, page ${citations[open.citation].page_number}`}
           </strong>
-          <span>
+          <span dir="auto">
             {snippet.slice(0, span.start)}
             <mark>{snippet.slice(span.start, span.end)}</mark>
             {snippet.slice(span.end)}

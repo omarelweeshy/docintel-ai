@@ -41,6 +41,31 @@ def test_support_requires_every_number() -> None:
     assert check_support("Credits cap at 30%.", ["capped at 30 % of the fee"]).missing_numbers == []
 
 
+ARABIC = "مدة الاحتفاظ بالسجلات سنتان. يجب على الموظف إبلاغ المدير خلال ٣٠ دقيقة."
+
+
+def test_support_is_checked_in_arabic_too() -> None:
+    # This used to pass for any Arabic sentence, because only Latin words were compared.
+    assert not check_support("القمر مصنوع من الجبن الأزرق", [ARABIC]).supported
+    assert check_support("يبلغ الموظف المدير خلال 30 دقيقة", [ARABIC]).supported
+    wrong = check_support("إبلاغ المدير خلال ٤٥ دقيقة", [ARABIC])
+    assert not wrong.supported and wrong.missing_numbers == ["45"]
+    # Vowel marks and the different forms of alef do not make a different word.
+    assert check_support("مُدَّة الإحتفاظ بالسجلات سنتان", [ARABIC]).coverage == 1.0
+
+
+def test_span_is_found_in_arabic() -> None:
+    span = best_span("على الموظف إبلاغ المدير", ARABIC)
+    assert ARABIC[span.start : span.end].startswith("يجب على الموظف")
+
+
+def test_accents_and_empty_sentences() -> None:
+    assert check_support("Der Hauptsitz ist in Zürich.", ["Hauptsitz: Zurich"]).supported
+    # Nothing to compare is not the same as supported.
+    assert not check_support("Yes, it is.", [POLICY]).supported
+    assert check_support("365", [RETENTION]).supported
+
+
 def test_validate_sentences_maps_labels_spans_and_support() -> None:
     output = ModelSentenceAnswer(
         sentences=[

@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 EMBED_BATCH = 32
+INTERRUPTED = "Reading was interrupted. Delete the document and upload it again."
 ProgressCallback = Callable[[str, int], Awaitable[None]]
 
 
@@ -40,6 +41,26 @@ def index_version(settings: Settings) -> str:
     else:
         chunker = f"words_v1-{settings.chunk_words}-{settings.chunk_overlap}"
     return f"{chunker}:{settings.embedding_model}:{settings.embedding_dimensions}"
+
+
+async def fail_interrupted(session: AsyncSession) -> int:
+    """Mark uploads that nothing is working on as failed, and return how many there were.
+
+    An upload read inside the request stays "processing" for ever when the API stops midway, for
+    example when the computer restarts. Runs at startup. Documents with a queued or running job
+    are left to the worker.
+    """
+    active = select(IngestJob.id).where(
+        IngestJob.document_id == Document.id, IngestJob.status.in_(("queued", "running"))
+    )
+    result = await session.execute(
+        update(Document)
+        .where(Document.status == "processing", ~active.exists())
+        .values(status="failed", error_message=INTERRUPTED)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+    return int(result.rowcount)  # type: ignore[attr-defined]
 
 
 def split_document(
@@ -134,15 +155,14 @@ class IngestionService:
         if len(chunks) > self.settings.max_chunks:
             raise AppError("too_many_chunks", "This document is too long.", 422)
         texts = [chunk.text for chunk in chunks]
-        if progress is None:
-            vectors = await self.embeddings.embed(texts)
-        else:
-            # Batches let a worker report progress and renew its lease on long documents.
-            vectors = []
-            for start in range(0, len(texts), EMBED_BATCH):
-                vectors.extend(await self.embeddings.embed(texts[start : start + EMBED_BATCH]))
+        # Batches keep each call to the model short, so a long document does not hit the provider's
+        # timeout, and let a worker report progress.
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), EMBED_BATCH):
+            vectors.extend(await self.embeddings.embed(texts[start : start + EMBED_BATCH]))
+            if progress:
                 done = min(len(texts), start + EMBED_BATCH)
-                await progress("embedding", 10 + int(85 * done / max(1, len(texts))))
+                await progress("embedding", 10 + int(85 * done / len(texts)))
         # Lock only for finalization. Concurrent deletion cancels indexing safely.
         current = await self.session.scalar(
             select(Document).where(Document.id == document_id).with_for_update()
@@ -192,11 +212,7 @@ class IngestionService:
             current = await self.session.get(Document, document_id)
             if current:
                 current.status = "failed"
-                current.error_message = (
-                    exc.message
-                    if isinstance(exc, AppError)
-                    else "Processing interrupted or failed. Delete the document and upload again."
-                )
+                current.error_message = exc.message if isinstance(exc, AppError) else INTERRUPTED
                 await self.session.commit()
             logger.warning("ingestion_failed", extra={"document_id": str(document_id)})
             if isinstance(exc, asyncio.CancelledError):

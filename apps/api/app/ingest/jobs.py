@@ -5,9 +5,13 @@ without taking the same job. A claimed job carries a lease; a worker that crashe
 it, and once the lease expires another worker may claim the job again. Failed attempts are retried
 with exponential backoff up to max_attempts, after which the job and its document are marked
 failed. There is at most one unfinished job per document (partial unique index).
+
+Only the worker that holds the lease may change a job. One that was too slow and lost it cannot
+record a result over the worker that took over.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import or_, select, update
@@ -88,53 +92,91 @@ class JobQueue:
         await self.session.commit()
         return job
 
-    async def heartbeat(self, job: IngestJob, stage: str, progress: int) -> bool:
-        """Record progress and extend the lease. False if another worker has taken the job."""
+    async def _update_held(self, job: IngestJob, **values: Any) -> bool:
+        """Change a job this worker holds. False when the job is gone or was taken over."""
         result = await self.session.execute(
             update(IngestJob)
-            .where(IngestJob.id == job.id, IngestJob.lease_owner == job.lease_owner)
-            .values(
-                stage=stage,
-                progress=max(0, min(100, progress)),
-                lease_expires_at=now() + timedelta(seconds=self.lease_seconds),
-                updated_at=now(),
+            .where(
+                IngestJob.id == job.id,
+                IngestJob.lease_owner == job.lease_owner,
+                IngestJob.status == "running",
             )
+            .values(**values, updated_at=now())
+            .execution_options(synchronize_session=False)
         )
-        await self.session.commit()
         return bool(result.rowcount)  # type: ignore[attr-defined]
 
-    async def succeed(self, job: IngestJob) -> None:
-        job.status = "succeeded"
-        job.stage = "done"
-        job.progress = 100
-        job.lease_owner = None
-        job.lease_expires_at = None
-        job.last_error = None
-        job.finished_at = now()
+    async def heartbeat(self, job: IngestJob, stage: str, progress: int) -> bool:
+        """Record progress and extend the lease. False if another worker has taken the job."""
+        held = await self._update_held(
+            job,
+            stage=stage,
+            progress=max(0, min(100, progress)),
+            lease_expires_at=now() + timedelta(seconds=self.lease_seconds),
+        )
         await self.session.commit()
+        return held
 
-    async def fail(self, job: IngestJob, error: str, retryable: bool = True) -> None:
+    async def renew(self, job: IngestJob) -> bool:
+        """Extend the lease during a step that reports no progress, such as a long scan."""
+        held = await self._update_held(
+            job, lease_expires_at=now() + timedelta(seconds=self.lease_seconds)
+        )
+        await self.session.commit()
+        return held
+
+    async def succeed(self, job: IngestJob) -> bool:
+        held = await self._update_held(
+            job,
+            status="succeeded",
+            stage="done",
+            progress=100,
+            lease_owner=None,
+            lease_expires_at=None,
+            last_error=None,
+            finished_at=now(),
+        )
+        await self.session.commit()
+        return held
+
+    async def fail(self, job: IngestJob, error: str, retryable: bool = True) -> bool:
         """Retry later with backoff, or give up and mark the document failed."""
-        job.last_error = error[:2000]
-        job.lease_owner = None
-        job.lease_expires_at = None
         if retryable and job.attempts < job.max_attempts:
-            job.status = "queued"
-            job.stage = "waiting to retry"
-            job.run_after = now() + timedelta(seconds=backoff_seconds(job.attempts))
+            held = await self._update_held(
+                job,
+                status="queued",
+                stage="waiting to retry",
+                last_error=error[:2000],
+                lease_owner=None,
+                lease_expires_at=None,
+                run_after=now() + timedelta(seconds=backoff_seconds(job.attempts)),
+            )
         else:
-            await self._finish_failed(job, error)
+            held = await self._finish_failed(job, error)
         await self.session.commit()
+        return held
 
-    async def _finish_failed(self, job: IngestJob, error: str) -> None:
-        job.status = "failed"
-        job.stage = "failed"
-        job.last_error = error[:2000]
-        job.finished_at = now()
-        document = await self.session.get(Document, job.document_id)
-        if document is not None:
-            document.status = "failed"
-            document.error_message = error[:2000]
+    async def _finish_failed(self, job: IngestJob, error: str) -> bool:
+        held = await self._update_held(
+            job,
+            status="failed",
+            stage="failed",
+            last_error=error[:2000],
+            lease_owner=None,
+            lease_expires_at=None,
+            finished_at=now(),
+        )
+        if not held:
+            return False
+        # A failed reindex leaves the earlier index in place, so the document can still be
+        # searched. Only a document that was never indexed is marked failed.
+        await self.session.execute(
+            update(Document)
+            .where(Document.id == job.document_id, Document.status != "ready")
+            .values(status="failed", error_message=error[:2000])
+            .execution_options(synchronize_session=False)
+        )
+        return True
 
     async def latest(self, document_id: UUID) -> IngestJob | None:
         job: IngestJob | None = await self.session.scalar(

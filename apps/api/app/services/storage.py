@@ -15,6 +15,19 @@ MIME_TYPES = {
 }
 
 
+# Control characters, and the marks that make "fdp.exe" read backwards as part of a name.
+UNSAFE_IN_NAMES = re.compile(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean_filename(name: str, limit: int = 255) -> str:
+    """The name to show: no folders, no hidden characters, shortened before the extension."""
+    name = UNSAFE_IN_NAMES.sub("", name.replace("\\", "/").split("/")[-1])
+    if len(name) <= limit:
+        return name
+    extension = Path(name).suffix[:20]
+    return name[: limit - len(extension)] + extension
+
+
 @dataclass(frozen=True)
 class StoredUpload:
     filename: str
@@ -36,8 +49,7 @@ class FileStorage:
         return self.root / name
 
     async def save(self, upload: UploadFile) -> StoredUpload:
-        filename = (upload.filename or "").replace("\\", "/").split("/")[-1]
-        filename = re.sub(r"[\x00-\x1f\x7f]", "", filename)[:255]
+        filename = clean_filename(upload.filename or "")
         extension = Path(filename).suffix.lower()
         mime = (upload.content_type or "").split(";")[0].lower()
         if extension not in MIME_TYPES or mime not in {

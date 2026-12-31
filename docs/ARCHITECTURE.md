@@ -50,8 +50,8 @@ Uploads are bounded twice (HTTP body and file bytes), checked for extension, MIM
 
 Two modes:
 
-- **inline** (native development default): the upload request does all of it, as before.
-- **queue** (Compose default): the upload returns 202 with the document and its job. `python -m app.worker` claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED`, holds a lease it renews on every progress update (parsing, then embedding in batches of 32), and marks the job succeeded. Transient failures (for example the model is not loaded) retry with backoff of 5 s, 10 s, 20 s... capped at 5 minutes; unparseable files fail at once. If a worker dies, its lease expires and another worker reclaims the job; after `JOB_MAX_ATTEMPTS` the job and document are marked failed. `POST /workspaces/{id}/reindex` queues every ready document whose `index_version` differs from the current settings.
+- **inline** (native development default): the upload request does all of it. Documents that were being read when the API stopped are marked failed at the next start.
+- **queue** (Compose default): the upload returns 202 with the document and its job. `python -m app.worker` claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED`, holds a lease, and marks the job succeeded. The lease is renewed on every progress update and in the background, because reading a long scan reports nothing for minutes. Only the holder can change a job: a worker that lost its lease cannot record a result over the one that took over. Transient failures (for example the model is not loaded) retry with backoff of 5 s, 10 s, 20 s... capped at 5 minutes; unparseable files fail at once. If a worker dies, its lease expires and another worker reclaims the job; after `JOB_MAX_ATTEMPTS` the job and document are marked failed. A failed reindex leaves the document ready on its earlier chunks. `POST /workspaces/{id}/reindex` queues every ready document whose `index_version` differs from the current settings.
 
 Database deletion cascades chunks and jobs, then removes the original file. Database and filesystem are not one transaction; a future outbox/garbage collector should close that gap.
 
@@ -62,6 +62,8 @@ Database deletion cascades chunks and jobs, then removes the original file. Data
 - **words_tables**: the default word windows plus extra chunks holding each detected table's rows with its heading and caption.
 
 Structure chunking fixed table extraction (for example the SP 800-40r4 matrix row that the page-text parser garbled) but lowered recall on prose questions in the test split, so it is not the default. See docs/EVAL_RESULTS.md for each strategy's measured effect.
+
+Both strategies read DOCX through `app/services/docx_text.py`, which walks the document XML. python-docx's own iterators skip content controls, nested tables, text boxes and tracked insertions, so that text never reached the index. Deleted text and empty form fields are left out. Headers, footers, footnotes and comments are not read.
 
 Pages with no text layer are read by Tesseract OCR through PyMuPDF (`app/ingest/ocr.py`, `OCR_ENGINE`). Without Tesseract installed they fail with "OCR is required".
 
@@ -80,7 +82,7 @@ There is no global similarity cutoff: scores are rank signals, not calibrated co
 The context is JSON under `untrusted_context`; document text never becomes a system message. The provider returns schema-constrained JSON.
 
 - **answer** format (default): `{answer, source_ids, insufficient_context}`. Unknown source ids are rejected; a supported answer must cite something.
-- **sentences** format: passages are labelled S1..Sn and the model returns `{sentences: [{text, source_ids}], insufficient_context}`. For every sentence the API finds the one or two source sentences that share most content words (character span, highlighted in the UI) and runs a lexical support check: every number, code or date in the sentence must appear in the cited passages and at least half its content words must too. Unsupported sentences are flagged, not hidden. This check catches wrong numbers but not paraphrased contradictions; an NLI verifier is the planned replacement.
+- **sentences** format: passages are labelled S1..Sn and the model returns `{sentences: [{text, source_ids}], insufficient_context}`. For every sentence the API finds the one or two source sentences that share most content words (character span, highlighted in the UI) and runs a lexical support check: every number, code or date in the sentence must appear in the cited passages and at least half its content words must too. Words are compared in any script; accents, Arabic vowel marks and Arabic-Indic digits are normalised first. Unsupported sentences are flagged, not hidden. This check catches wrong numbers but not paraphrased contradictions; an NLI verifier is the planned replacement.
 
 `POST /chat/stream` returns Server-Sent Events: `stage` (planning, retrieving, generating, verifying), `delta` (provisional text decoded from the partially streamed JSON, shown dimmed), `final` (the validated response, same shape as `/chat`) and `error`. The exchange is saved only after a successful `final`. Providers without streaming (OpenAI adapter) send only `final`.
 

@@ -138,7 +138,7 @@ button {
   height: 39px;
 }
 .brand-ai {
-  font-size: 11.5px;
+  font-size: 12px;
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 3px 4px;
@@ -154,7 +154,7 @@ button {
 .workspace-picker label,
 .nav-label {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 1.6px;
   font-weight: 700;
   color: var(--muted);
@@ -210,7 +210,7 @@ button {
 }
 .edition {
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1.3px;
   font-weight: bold;
 }
@@ -229,13 +229,13 @@ button {
   color: var(--text-2);
   display: flex;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: bold;
 }
 .local-notice {
   border-top: 1px solid var(--line);
   padding: 18px 0;
-  font-size: 11.5px;
+  font-size: 12px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -272,7 +272,7 @@ button {
   font-weight: 500;
 }
 .topbar-note {
-  font-size: 11.5px;
+  font-size: 12px;
   letter-spacing: 0.5px;
 }
 main {
@@ -289,7 +289,7 @@ main {
 }
 .eyebrow {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   letter-spacing: 1.8px;
   margin-bottom: 9px;
@@ -366,7 +366,7 @@ h1 {
   border: 1px solid var(--line);
 }
 .hero-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   letter-spacing: 1.4px;
   color: var(--text-2);
@@ -423,7 +423,7 @@ h1 {
   gap: 10px;
   align-items: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1px;
   margin-bottom: 24px;
 }
@@ -459,12 +459,12 @@ h1 {
 }
 .graphic-source strong {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
   margin-bottom: 4px;
 }
 .graphic-source span {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .stats-grid {
@@ -497,7 +497,7 @@ h1 {
   letter-spacing: -0.5px;
 }
 .stat-card p {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 6px;
 }
@@ -561,7 +561,7 @@ h1 {
 }
 .file-label small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 5px;
 }
@@ -576,7 +576,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   border-radius: 5px;
   padding: 5px 8px;
   text-transform: capitalize;
@@ -600,7 +600,7 @@ h1 {
   color: var(--danger);
 }
 .row-meta {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   width: 90px;
   text-align: right;
@@ -608,7 +608,7 @@ h1 {
 .page-footnote {
   text-align: center;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   margin: 24px 0 0;
 }
 .empty-state {
@@ -708,7 +708,7 @@ table {
   text-align: left;
 }
 th {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 1px;
   color: var(--muted);
@@ -751,18 +751,15 @@ td:first-child {
   color: var(--muted);
   font-size: 12px;
 }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
+.modal::backdrop {
   background: var(--shadow);
-  display: grid;
-  place-items: center;
-  padding: 20px;
 }
 .modal {
-  max-width: 470px;
+  max-width: min(470px, calc(100vw - 40px));
+  margin: auto;
+  color: inherit;
   background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 28px;
   box-shadow: 0 20px 80px var(--shadow);
@@ -816,7 +813,7 @@ td:first-child {
 }
 .dropzone small {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 22px;
 }
@@ -841,7 +838,7 @@ td:first-child {
 }
 .selected-file small {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .upload-progress {
   margin: 25px;
@@ -859,7 +856,7 @@ progress {
   margin: 12px 0;
 }
 .upload-progress p {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .success-notice {
@@ -892,7 +889,7 @@ progress {
   margin-bottom: 24px;
 }
 .guide-step > span {
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--surface-3);
   color: var(--muted);
   border-radius: 50%;
@@ -989,7 +986,7 @@ progress {
   gap: 16px;
   padding: 17px 23px;
   border-bottom: 1px solid var(--line);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .chat-toolbar > span {
@@ -999,7 +996,7 @@ progress {
 }
 .chat-toolbar select {
   padding: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   max-width: 200px;
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -1051,7 +1048,7 @@ progress {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 11px 14px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -1070,7 +1067,7 @@ progress {
   background: var(--surface-3);
 }
 .message-author {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   letter-spacing: 1.4px;
   font-weight: bold;
@@ -1115,6 +1112,7 @@ progress {
   resize: none;
   border: 0;
   outline: none;
+  background: transparent;
   font-size: 13px;
   line-height: 1.6;
   min-width: 0;
@@ -1130,7 +1128,7 @@ progress {
 }
 .composer-area > p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 10px;
   text-align: center;
   line-height: 1.6;
@@ -1154,7 +1152,7 @@ progress {
 }
 .citations > p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 1px;
   margin-bottom: 10px;
 }
@@ -1172,7 +1170,7 @@ progress {
   align-items: center;
   gap: 8px;
   padding: 11px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .citation-card summary strong {
@@ -1187,10 +1185,10 @@ progress {
   display: grid;
   place-items: center;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .citation-page {
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .citation-content {
@@ -1211,13 +1209,13 @@ progress {
   align-items: center;
   gap: 6px;
   margin-top: 13px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .citation-content small {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 8px;
 }
 
@@ -1370,6 +1368,29 @@ progress {
   }
   .document-rows {
     padding: 0 17px;
+  }
+  /* Name, status and actions fit a phone without scrolling sideways. */
+  th:nth-child(3),
+  td:nth-child(3),
+  th:nth-child(4),
+  td:nth-child(4) {
+    display: none;
+  }
+  th,
+  td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  td:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .demo-banner a,
+  .section-heading a {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .chat-layout {
     display: flex;
@@ -1524,7 +1545,7 @@ main {
 }
 .version {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .theme-toggle {
   display: inline-flex;

@@ -9,12 +9,12 @@ Retrieval and answering changes are measured against a 157-case evaluation set b
 ## What works
 
 - Workspaces, uploads with validation and per-workspace SHA-256 duplicate detection.
-- Parsing of selectable-text PDFs, DOCX (paragraphs and tables) and UTF-8 TXT. An optional structure-aware parser (tables as rows, headings, watermark and running-header removal) exists behind `CHUNKING`.
+- Parsing of selectable-text PDFs, UTF-8 TXT and DOCX as it reads in Word: paragraphs, tables (also inside other tables), form fields, text boxes and accepted text from tracked changes. An optional structure-aware parser (tables as rows, headings, watermark and running-header removal) exists behind `CHUNKING`.
 - **Hybrid retrieval**: pgvector cosine search plus PostgreSQL full-text search, merged by reciprocal rank fusion; filters for document, file type and page range.
 - **Follow-up questions**: recent turns are used to rewrite a follow-up into a standalone question before retrieval.
-- Grounded, schema-constrained answers with validated citations; optional **sentence-level citations** with highlighted source spans and a check that flags numbers missing from the cited passage.
+- Grounded, schema-constrained answers with validated citations; optional **sentence-level citations** with highlighted source spans and a check, in English and Arabic, that flags numbers and claims missing from the cited passage.
 - **Streaming** answers over Server-Sent Events (`POST /chat/stream`) with provisional text replaced by the validated answer.
-- **Durable ingestion**: a job table and worker with leases, retries, crash recovery, progress and reindexing (`INGESTION_MODE=queue`, the Compose default).
+- **Durable ingestion**: a job table and worker with leases, retries, crash recovery, progress and reindexing (`INGESTION_MODE=queue`, the Compose default). A document stays searchable on its old index while it is reindexed, and if that fails.
 - Per-request traces (stage timings, tokens, model load time, retrieval candidates) without question or document text.
 - An evaluation harness with 157 cases (single fact, tables, scanned pages, multi-hop, unanswerable, prompt injection, conversations) and an ablation table with confidence intervals.
 - **OCR** for scanned PDF pages with Tesseract (on by default when Tesseract is installed; the Docker image includes it).
@@ -43,7 +43,7 @@ RTX 3060 Laptop GPU (6 GB) with `qwen3.5:4b` and `qwen3-embedding:0.6b`: warm an
 ## Architecture
 
 ```text
-Next.js 15 / React / TanStack Query
+Next.js 16 / React / TanStack Query
               |
           FastAPI
       /       |        \
@@ -146,7 +146,7 @@ Use Docker Desktop with WSL integration, or run Docker Engine inside WSL. Window
 
 ## Native development
 
-Python **3.12**, Node **22**, PostgreSQL **16** with pgvector are the reference versions. Python dependencies are managed with [uv](https://docs.astral.sh/uv/); `apps/api/uv.lock` is the single lock file for Docker, CI and native runs on Linux and Windows.
+Python **3.12**, Node **26** and PostgreSQL **16** with pgvector are the versions CI and the Docker images use. Next.js needs Node 20.9 or newer. Python dependencies are managed with [uv](https://docs.astral.sh/uv/); `apps/api/uv.lock` is the single lock file for Docker, CI and native runs on Linux and Windows.
 
 Start only the database:
 

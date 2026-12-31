@@ -1,4 +1,4 @@
-import { demoDownloadUrl, demoRequest, demoUpload } from "@/demo/server";
+import { demoDownload, demoRequest, demoUpload } from "@/demo/server";
 
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 // Public demo build: requests are answered in the browser (see src/demo). Set at build time.
@@ -71,6 +71,7 @@ export type PublicConfig = {
   ai_provider: "ollama" | "openai";
   ai_configured: boolean;
   uses_history?: boolean;
+  reads_scans?: boolean;
   demo?: boolean;
 };
 export type ChatAnswer = {
@@ -102,6 +103,15 @@ export function parseSseBlock(
   }
 }
 
+/** fetch, with a message people can act on when the API does not answer at all. */
+async function reach(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(API + path, init);
+  } catch {
+    throw new Error("The API is not answering. Check that it is running.");
+  }
+}
+
 /**
  * POST /chat/stream and dispatch events. Resolves with the validated final answer. Delta text is
  * provisional and must be replaced by the final answer, never stored as one.
@@ -110,7 +120,7 @@ export async function streamChat(
   body: Record<string, unknown>,
   handlers: StreamHandlers,
 ): Promise<ChatAnswer> {
-  const response = await fetch(API + "/chat/stream", {
+  const response = await reach("/chat/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -125,7 +135,9 @@ export async function streamChat(
   const decoder = new TextDecoder();
   let buffer = "";
   for (;;) {
-    const { value, done } = await reader.read();
+    const { value, done } = await reader.read().catch(() => {
+      throw new Error("The connection was lost. Please try again.");
+    });
     buffer += decoder.decode(value, { stream: !done });
     // SSE events end with a blank line; normalise CRLF so proxies cannot split them differently.
     const blocks = buffer.replace(/\r\n/g, "\n").split("\n\n");
@@ -164,7 +176,7 @@ export function errorMessage(body: unknown, fallback: string): string {
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (DEMO) return demoRequest<T>(path, init);
-  const response = await fetch(API + path, {
+  const response = await reach(path, {
     ...init,
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
@@ -197,10 +209,20 @@ export async function waitForIngestion(
   onJob?: (job: IngestJob) => void,
   intervalMs = 1500,
 ): Promise<DocumentRecord> {
+  let failures = 0;
   for (;;) {
-    const job = await api<IngestJob>(
-      `/documents/${documentId}/job?workspace_id=${workspaceId}`,
-    );
+    let job: IngestJob;
+    try {
+      job = await api<IngestJob>(
+        `/documents/${documentId}/job?workspace_id=${workspaceId}`,
+      );
+      failures = 0;
+    } catch (error) {
+      // The file is already stored and the worker carries on, so a short outage is not a failure.
+      if (++failures > 3) throw error;
+      await sleep(intervalMs);
+      continue;
+    }
     onJob?.(job);
     if (job.status === "succeeded" || job.status === "failed")
       return api<DocumentRecord>(
@@ -265,10 +287,21 @@ function sendUpload(
     request.send(form);
   });
 }
-export const downloadUrl = (documentId: string, workspaceId: string) =>
+/**
+ * Attributes for a download link. The name matters in the demo: browsers refuse to open a data:
+ * link and only save it.
+ */
+export const downloadLink = (
+  documentId: string,
+  workspaceId: string,
+  filename: string,
+): { href?: string; download?: string } =>
   DEMO
-    ? demoDownloadUrl(documentId)
-    : `${API}/documents/${documentId}/download?workspace_id=${workspaceId}`;
+    ? demoDownload(documentId)
+    : {
+        href: `${API}/documents/${documentId}/download?workspace_id=${workspaceId}`,
+        download: filename,
+      };
 export const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`

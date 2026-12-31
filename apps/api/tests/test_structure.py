@@ -5,7 +5,7 @@ import pytest
 from docx import Document as DocxDocument
 
 from app.core.errors import ParseError
-from app.ingest.chunking import StructureChunker
+from app.ingest.chunking import StructureChunker, table_chunks
 from app.ingest.structure import Block, parse_blocks, table_rows, txt_blocks
 
 
@@ -147,3 +147,15 @@ def test_table_chunks_carry_heading_and_caption() -> None:
         "Vulnerability: High; Low: By deadline: 68.6 %",
         "Vulnerability: Critical; Low: By deadline: 81.4 %",
     ]
+
+
+def test_text_without_spaces_is_split_instead_of_cut_off() -> None:
+    # One Chinese, Japanese or Thai paragraph is a single "word". Everything after the first
+    # 6,000 characters used to be dropped.
+    text = "".join(chr(0x4E00 + n % 5000) for n in range(15_000))
+    blocks = [Block("heading", "Scope", 1), Block("text", text, 1)]
+    chunks = StructureChunker(260, 390).split(blocks)
+    assert "".join(c.text.removeprefix("Scope\n") for c in chunks) == text
+    assert all(len(c.text) <= 6000 for c in chunks)
+    table = table_chunks([Block("table_row", text, 1, table="t")], start_index=0)
+    assert "".join(c.text for c in table) == text

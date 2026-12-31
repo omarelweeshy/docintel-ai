@@ -1,7 +1,8 @@
 import re
 
 from app.ingest.structure import Block
-from app.rag.chunking import Chunk
+from app.rag.chunking import Chunk, WordChunker
+from app.services.parsing import Page
 
 SENTENCE_END = re.compile(r"(?<=[.!?;])\s+(?=[A-Z0-9•\"(])")
 
@@ -10,26 +11,28 @@ def _words(text: str) -> int:
     return len(text.split())
 
 
-def _split_long(text: str, max_words: int) -> list[str]:
-    """Split an over-long paragraph at sentence ends, falling back to word windows."""
-    if _words(text) <= max_words:
+def _split_long(text: str, max_words: int, max_chars: int) -> list[str]:
+    """Split an over-long paragraph at sentence ends, falling back to word windows. A script
+    without spaces is one very long word, so characters are limited too."""
+
+    def fits(piece: str) -> bool:
+        return _words(piece) <= max_words and len(piece) <= max_chars
+
+    if fits(text):
         return [text]
     pieces: list[str] = []
     current = ""
     for sentence in SENTENCE_END.split(text):
         candidate = f"{current} {sentence}".strip()
-        if current and _words(candidate) > max_words:
+        if current and not fits(candidate):
             pieces.append(current)
             current = sentence
         else:
             current = candidate
     if current:
         pieces.append(current)
-    out: list[str] = []
-    for piece in pieces:
-        words = piece.split()
-        out.extend(" ".join(words[i : i + max_words]) for i in range(0, len(words), max_words))
-    return out
+    windows = WordChunker(max_words, 0, max_chars)
+    return [c.text for piece in pieces for c in windows.split([Page(piece, None)])]
 
 
 class StructureChunker:
@@ -96,9 +99,14 @@ class StructureChunker:
             if block.page != page:
                 flush()
                 page = block.page
-            for piece in _split_long(block.text, self.max_words):
+            heading_chars = sum(len(text) + 3 for _, text in path)
+            room = max(self.max_chars // 2, self.max_chars - heading_chars)
+            for piece in _split_long(block.text, self.max_words, room):
                 size = sum(_words(b) for b in buffer)
-                if buffer and size + _words(piece) > self.target_words:
+                chars = sum(len(b) + 1 for b in buffer)
+                if buffer and (
+                    size + _words(piece) > self.target_words or chars + len(piece) > room
+                ):
                     flush()
                 buffer.append(piece)
                 kinds.add(block.kind)
@@ -106,7 +114,9 @@ class StructureChunker:
         return chunks
 
 
-def table_chunks(blocks: list[Block], start_index: int, max_words: int = 220) -> list[Chunk]:
+def table_chunks(
+    blocks: list[Block], start_index: int, max_words: int = 220, max_chars: int = 5000
+) -> list[Chunk]:
     """Chunks made only of table rows, prefixed by the nearest heading and the text line just
     before the table (usually its caption). Rows are grouped up to max_words per chunk."""
     chunks: list[Chunk] = []
@@ -143,8 +153,12 @@ def table_chunks(blocks: list[Block], start_index: int, max_words: int = 220) ->
         if block.table != current or block.page != page:
             flush()
             current, page = block.table, block.page
-        if rows and sum(len(r.split()) for r in rows) + len(block.text.split()) > max_words:
-            flush()
-        rows.append(block.text)
+        # A long row stays whole unless it is too long for the embedding model.
+        for row in _split_long(block.text, max(max_words, _words(block.text)), max_chars):
+            words = sum(_words(r) for r in rows)
+            chars = sum(len(r) + 1 for r in rows)
+            if rows and (words + _words(row) > max_words or chars + len(row) > max_chars):
+                flush()
+            rows.append(row)
     flush()
     return chunks

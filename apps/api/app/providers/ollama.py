@@ -27,6 +27,23 @@ def record_usage(data: dict[str, Any], kind: str) -> None:
         trace.attributes[key] = round(trace.attributes.get(key, 0.0) + load / 1e6, 1)
 
 
+def failure(exc: Exception, model: str) -> ProviderError:
+    """Say what to do about it. The model name is ours; Ollama's own text is not repeated, since
+    it can quote the input."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status == 404:
+            return ProviderError(
+                f"The model {model} is not in Ollama yet. Run: ollama pull {model}"
+            )
+        if status == 400:
+            return ProviderError(f"The model {model} could not take this text. It may be too long.")
+        return ProviderError("Ollama is running but returned an error. Please try again.")
+    if isinstance(exc, httpx.TimeoutException):
+        return ProviderError("The local AI model took too long. Please try again.")
+    return ProviderError("Local AI is unavailable. Start Ollama and pull the configured models.")
+
+
 class OllamaProvider:
     """Local Ollama adapter. No document or question content is sent to a cloud API."""
 
@@ -49,9 +66,7 @@ class OllamaProvider:
                 raise ValueError("Ollama returned a non-object response")
             return data
         except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderError(
-                "Local AI is unavailable. Start Ollama and pull the configured models."
-            ) from exc
+            raise failure(exc, str(payload.get("model", ""))) from exc
 
     async def embed(
         self, texts: list[str], purpose: Literal["document", "query"] = "document"
@@ -131,6 +146,4 @@ class OllamaProvider:
                     if data.get("done"):
                         record_usage(data, "generate")
         except (httpx.HTTPError, ValueError) as exc:
-            raise ProviderError(
-                "Local AI is unavailable. Start Ollama and pull the configured models."
-            ) from exc
+            raise failure(exc, self.settings.chat_model) from exc

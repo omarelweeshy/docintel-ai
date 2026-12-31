@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Search, Trash2, Upload } from "lucide-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useWorkspace } from "@/components/providers";
 import {
   Empty,
@@ -11,7 +12,9 @@ import {
   PageHeader,
   Status,
 } from "@/components/ui";
-import { api, DocumentRecord, downloadUrl } from "@/lib/api";
+import { api, DEMO, DocumentRecord, downloadLink } from "@/lib/api";
+
+const PAGE = 25;
 
 export default function DocumentsPage() {
   const { workspaceId } = useWorkspace();
@@ -26,7 +29,8 @@ function Documents({ workspaceId }: { workspaceId: string }) {
     queryKey: ["documents", workspaceId, offset],
     queryFn: () =>
       api<DocumentRecord[]>(
-        `/documents?workspace_id=${workspaceId}&limit=25&offset=${offset}`,
+        // One more than a page, to know whether there is a next one.
+        `/documents?workspace_id=${workspaceId}&limit=${PAGE + 1}&offset=${offset}`,
       ),
     enabled: !!workspaceId,
     refetchInterval: 5000,
@@ -42,10 +46,11 @@ function Documents({ workspaceId }: { workspaceId: string }) {
       void client.invalidateQueries({ queryKey: ["stats", workspaceId] });
     },
   });
-  const documents =
-    query.data?.filter((d) =>
-      d.filename.toLowerCase().includes(search.toLowerCase()),
-    ) || [];
+  // Deleting the last document on a page leaves it empty. Step back to one that has some.
+  if (offset > 0 && query.data?.length === 0) setOffset(offset - PAGE);
+  const documents = (query.data ?? [])
+    .slice(0, PAGE)
+    .filter((d) => d.filename.toLowerCase().includes(search.toLowerCase()));
   return (
     <>
       <PageHeader
@@ -79,18 +84,16 @@ function Documents({ workspaceId }: { workspaceId: string }) {
         ) : query.isPending ? (
           <p className="loading">Loading documents...</p>
         ) : !documents.length ? (
-          <Empty
-            title={
-              search ? "No matches" : "No documents yet"
-            }
-            text={
-              search
-                ? "Try another name or page."
-                : "Upload PDF, DOCX or TXT files."
-            }
-            href="/upload"
-            label="Add documents"
-          />
+          search ? (
+            <Empty title="No matches" text="Try another name or page." />
+          ) : (
+            <Empty
+              title="No documents yet"
+              text={`Upload ${DEMO ? "DOCX" : "PDF, DOCX"} or TXT files.`}
+              href="/upload"
+              label="Add documents"
+            />
+          )
         ) : (
           <div className="table-scroll">
             <table>
@@ -127,7 +130,7 @@ function Documents({ workspaceId }: { workspaceId: string }) {
                           className="icon-button"
                           title="Download original"
                           aria-label={`Download ${doc.filename}`}
-                          href={downloadUrl(doc.id, workspaceId)}
+                          {...downloadLink(doc.id, workspaceId, doc.filename)}
                         >
                           <Download size={17} />
                         </a>
@@ -151,19 +154,19 @@ function Documents({ workspaceId }: { workspaceId: string }) {
         )}
         {!!workspaceId && (
           <div className="pagination">
-            <span>Page {Math.floor(offset / 25) + 1}</span>
+            <span>Page {offset / PAGE + 1}</span>
             <div className="flex gap-2">
               <button
                 className="button secondary"
                 disabled={!offset}
-                onClick={() => setOffset(offset - 25)}
+                onClick={() => setOffset(offset - PAGE)}
               >
                 Previous
               </button>
               <button
                 className="button secondary"
-                disabled={(query.data?.length || 0) < 25}
-                onClick={() => setOffset(offset + 25)}
+                disabled={(query.data?.length || 0) <= PAGE}
+                onClick={() => setOffset(offset + PAGE)}
               >
                 Next
               </button>
@@ -172,37 +175,18 @@ function Documents({ workspaceId }: { workspaceId: string }) {
         )}
       </section>
       {deleting && (
-        <div className="modal-backdrop">
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-title"
-          >
-            <h2 id="delete-title">Delete this document?</h2>
-            <p>
-              <strong>{deleting.filename}</strong> will be removed. Past answers that used it stay in your conversations.
-            </p>
-            <ErrorState error={remove.error} />
-            <div className="flex justify-end gap-2">
-              <button
-                className="button secondary"
-                disabled={remove.isPending}
-                onClick={() => setDeleting(null)}
-              >
-                Cancel
-              </button>
-              <button
-                autoFocus
-                className="button destructive"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(deleting.id)}
-              >
-                {remove.isPending ? "Deleting..." : "Delete document"}
-              </button>
-            </div>
-          </section>
-        </div>
+        <ConfirmDialog
+          title="Delete this document?"
+          action="Delete document"
+          busyAction="Deleting..."
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onCancel={() => setDeleting(null)}
+        >
+          <strong>{deleting.filename}</strong> will be removed. Past answers
+          that used it stay in your conversations.
+        </ConfirmDialog>
       )}
     </>
   );

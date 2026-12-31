@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, MessagesSquare, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useWorkspace } from "@/components/providers";
 import { Empty, ErrorState, PageHeader } from "@/components/ui";
 import { Citations } from "@/components/citations";
@@ -37,6 +38,9 @@ function Chat({ workspaceId }: { workspaceId: string }) {
   // Streamed text is provisional: shown dimmed and replaced by the validated saved answer.
   const [provisional, setProvisional] = useState("");
   const [stage, setStage] = useState("");
+  const [deleting, setDeleting] = useState<Conversation | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
   const config = useQuery({
     queryKey: ["config"],
     queryFn: () => api<PublicConfig>("/config"),
@@ -103,7 +107,9 @@ function Chat({ workspaceId }: { workspaceId: string }) {
       setProvisional("");
       setStage("");
     },
-    onError: () => {
+    onError: (_, text) => {
+      // Keep the question, so trying again does not mean typing it again.
+      setQuestion(text);
       setPendingQuestion("");
       setProvisional("");
       setStage("");
@@ -114,17 +120,28 @@ function Chat({ workspaceId }: { workspaceId: string }) {
       api(`/conversations/${id}?workspace_id=${workspaceId}`, {
         method: "DELETE",
       }),
-    onSuccess: () => {
-      setConversationId("");
+    onSuccess: (_, id) => {
+      setDeleting(null);
+      if (id === conversationId) setConversationId("");
       void client.invalidateQueries({
         queryKey: ["conversations", workspaceId],
       });
     },
   });
+  // Show the newest question at the top of the panel, with its answer under it.
+  const count = history.data?.messages.length ?? 0;
+  useEffect(() => {
+    const asked = messages.current?.querySelectorAll(".message.user");
+    const latest = asked?.[asked.length - 1] as HTMLElement | undefined;
+    if (messages.current && latest)
+      messages.current.scrollTop =
+        latest.offsetTop - messages.current.offsetTop - 12;
+  }, [conversationId, count, pendingQuestion]);
   function newConversation() {
     setConversationId("");
     setQuestion("");
     send.reset();
+    input.current?.focus();
   }
   function ask(text: string) {
     const trimmed = text.trim();
@@ -147,7 +164,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
         </section>
       ) : (
         <div className="chat-layout">
-          <aside className="conversation-panel">
+          <aside className="conversation-panel" aria-label="Conversations">
             <button
               className="button secondary w-full"
               disabled={send.isPending}
@@ -156,7 +173,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
               <Plus size={16} /> New conversation
             </button>
             <p className="nav-label mt-6">CONVERSATIONS</p>
-            <ErrorState error={conversations.error || remove.error} />
+            <ErrorState error={conversations.error} />
             {conversations.isPending ? (
               <p className="loading">Loading...</p>
             ) : !conversations.data?.length ? (
@@ -185,12 +202,8 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                     aria-label={`Delete conversation ${c.title}`}
                     disabled={send.isPending || remove.isPending}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          "Delete this conversation?",
-                        )
-                      )
-                        remove.mutate(c.id);
+                      remove.reset();
+                      setDeleting(c);
                     }}
                   >
                     <Trash2 size={14} />
@@ -221,7 +234,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
               </select>
             </div>
             <ErrorState error={documents.error} />
-            <div className="messages" aria-live="polite">
+            <div className="messages" aria-live="polite" ref={messages}>
               <ErrorState error={history.error} />
               {conversationId && history.isPending ? (
                 <p className="loading">Loading conversation...</p>
@@ -231,9 +244,7 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                     <Sparkles size={26} />
                   </span>
                   <h2>What do you want to know?</h2>
-                  <p>
-                    Pick an example or type your own.
-                  </p>
+                  <p>Pick an example or type your own.</p>
                   <div className="question-suggestions">
                     {(DEMO
                       ? SAMPLE_QUESTIONS
@@ -298,13 +309,12 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                       <div className="message-author">
                         DOCINTEL AI · CHECKING SOURCES
                       </div>
-                      <p>{provisional}</p>
+                      <p dir="auto">{provisional}</p>
                     </article>
                   ) : (
                     <div className="answer-loading" role="status">
                       <span className="pulse-dot" />{" "}
-                      {STAGE_LABELS[stage] ??
-                        "Searching your documents..."}
+                      {STAGE_LABELS[stage] ?? "Searching your documents..."}
                     </div>
                   )}
                 </>
@@ -320,14 +330,28 @@ function Chat({ workspaceId }: { workspaceId: string }) {
                 }}
               >
                 <textarea
+                  ref={input}
                   aria-label="Ask a question"
+                  enterKeyHint="send"
                   dir="auto"
                   placeholder="Ask about your documents..."
                   value={question}
                   maxLength={config.data?.max_question_chars || 2000}
                   rows={2}
-                  disabled={send.isPending}
+                  readOnly={send.isPending}
                   onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Shift+Enter starts a new line. While a word is being composed (Arabic,
+                    // Chinese and other input methods), Enter belongs to the keyboard.
+                    if (
+                      e.key !== "Enter" ||
+                      e.shiftKey ||
+                      e.nativeEvent.isComposing
+                    )
+                      return;
+                    e.preventDefault();
+                    ask(question);
+                  }}
                 />
                 <button
                   className="send-button"
@@ -345,6 +369,20 @@ function Chat({ workspaceId }: { workspaceId: string }) {
             </div>
           </section>
         </div>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this conversation?"
+          action="Delete conversation"
+          busyAction="Deleting..."
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onCancel={() => setDeleting(null)}
+        >
+          <strong>{deleting.title}</strong> and its answers will be removed.
+          Your documents stay.
+        </ConfirmDialog>
       )}
     </>
   );

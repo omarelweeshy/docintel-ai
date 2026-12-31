@@ -52,6 +52,44 @@ describe("Word files in the browser", () => {
     );
     expect(text).toBe("مدة العقد سنة\n\nأ | ب");
   });
+  it("reads form fields, nested tables, text boxes and tracked insertions", async () => {
+    const p = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+    const field = (inner: string, settings = "") =>
+      `<w:sdt><w:sdtPr>${settings}</w:sdtPr><w:sdtContent>${inner}</w:sdtContent></w:sdt>`;
+    const box = `<w:txbxContent>${p("Call 2210")}</w:txbxContent>`;
+    const text = await readDocx(
+      zip(
+        "word/document.xml",
+        word(
+          [
+            field(p("Owner: Legal")),
+            field(p("Click here to enter text."), "<w:showingPlcHdr/>"),
+            `<w:p><w:r><w:t>Kept </w:t></w:r><w:ins><w:r><w:t>two years</w:t></w:r></w:ins></w:p>`,
+            `<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice>${box}</mc:Choice><mc:Fallback>${box}</mc:Fallback></mc:AlternateContent></w:r></w:p>`,
+            `<w:tbl><w:tr><w:tc>${p("Contacts")}</w:tc>${field(`<w:tc><w:tbl><w:tr><w:tc>${p("Security")}</w:tc><w:tc>${p("2210")}</w:tc></w:tr></w:tbl></w:tc>`)}</w:tr></w:tbl>`,
+          ].join(""),
+        ),
+      ),
+    );
+    expect(text).toBe(
+      "Owner: Legal\n\nKept two years\n\n\nCall 2210\n\n\nContacts | Security | 2210",
+    );
+  });
+  it("repeats a merged label on each row it covers", async () => {
+    const cell = (text: string, settings = "") =>
+      `<w:tc><w:tcPr>${settings}</w:tcPr><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:tc>`;
+    const text = await readDocx(
+      zip(
+        "word/document.xml",
+        word(
+          `<w:tbl><w:tr>${cell("Retention", '<w:gridSpan w:val="2"/>')}</w:tr>` +
+            `<w:tr>${cell("Logs", '<w:vMerge w:val="restart"/>')}${cell("90 days")}</w:tr>` +
+            `<w:tr>${cell("", "<w:vMerge/>")}${cell("7 years")}</w:tr></w:tbl>`,
+        ),
+      ),
+    );
+    expect(text).toBe("Retention\n\nLogs | 90 days\n\nLogs | 7 years");
+  });
   it.each([
     ["text renamed to docx", new TextEncoder().encode("hello").buffer],
     ["a zip that is not Word", zip("a.txt", "x")],
