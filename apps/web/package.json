@@ -29,7 +29,7 @@
     "jsdom": "^31.3.0",
     "postcss": "^8.5.32",
     "prettier": "^3.9.10",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.8.2",
     "vitest": "^4.1.11"
   },
